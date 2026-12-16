@@ -1,0 +1,14 @@
+.Rproj.user/
+.Rhistory
+.RData
+.DS_Store
+__pycache__/
+/results/
+/images/figure_crops/
+/pko_tabular_data/
+/brainstem_pS129_sections/
+/data_FigShare/
+/data/
+/source_data/
+/pko_dot_blot_rep3/
+/Rplots.pdf
