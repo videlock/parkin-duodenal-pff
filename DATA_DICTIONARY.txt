@@ -1,0 +1,144 @@
+MOUSE-LEVEL DATA DICTIONARY
+
+Paths starting with data/ and source_data/ are inside pko_tabular_data/.
+The 37 rows of data/per_animal_master.csv are keyed by mID. Missing values
+are unavailable observations. Recorded zeros are retained. The companion
+analysis exports results/per_animal_analysis.csv with the same columns.
+See ASSAY_NOTES.txt for scoring, exclusions, normalization and interpretation.
+
+IDENTIFIERS   data/mice.txt
+
+mID                  Mouse ID, called mouse in the brainstem exports
+GT                   WT (C57 in some sources) or PKO
+Sex                  F or M
+Tx                   PBS or PFF
+dpi                  Days postinjection, also used in column suffixes
+
+The metadata in mice.txt take precedence over the unused genotype column
+in the historical ELISA BCA workbook. Mice 4708-1 and 4708-2 are PKO.
+
+BRAINSTEM INCLUSIONS   Figure 1C
+
+Data files are brainstem_analysis_sections.csv, brainstem_analysis_data.csv,
+brainstem_analysis_coverage.csv and brainstem_region_counts.csv in data/.
+The first three link through mouse and section_id. The recorded plates are
+90, 91, 92, 93, 94 and 96. The export has no per-section AP coordinate.
+
+bs_sections          Number of sections contributing positive exposure
+bs_exposure          Sum of assessable DMV/NTS section equivalents
+bs_marks             High- or medium-confidence Lewy body-like and compact
+                     somatic inclusions in the DMV and NTS
+bs_rate              bs_marks / bs_exposure. The count model uses
+                     log(bs_exposure) as its offset.
+r_diffuse            Historical rate for diffuse staining
+r_earlysom           Historical rate for diffuse, granule, dot_like and compact
+r_neuropil           Historical rate for neuropil_dots and granular_neuropil
+r_all                Historical rate for all mark classes
+
+The four historical rates use the same regions, confidence threshold and
+section exposure. The manuscript reports the inclusion count model.
+
+DMV DENSITOMETRY   Figure 1D
+
+Outline file    source_data/brainstem pathology/inputs/brainstem_region_od.csv
+Mouse file      data/dmv_od_per_animal.csv
+
+Group all DMV outlines by mouse and weight each by area_mm2. For each field v
+the mouse-level value is sum(area_mm2 * v) / sum(area_mm2). The 259 outlines
+contribute to 35 mouse means. The area weight is applied within mice only.
+
+dmv_outlines         Count of contributing outlines (n_outlines)
+dmv_od_bg_corr       Area-weighted mean of od_bg_corr, each outline's mean
+                     OD minus its local ring background. Figure 1D uses
+                     1,000 times the stored value.
+dmv_iod_corr_mm2     Area-weighted mean of iod_corr_mm2, integrated corrected
+                     OD per mm²
+dmv_pos_frac_20      Area-weighted mean of pos_frac_20, the fraction of pixels
+                     exceeding the threshold of 20
+dmv_od_mean_raw      Area-weighted mean of od_mean before background correction
+
+The mouse file also gives od_bg_lo_corr, an alternative background correction
+summarized with the same area weights.
+
+DUODENAL pSer129 HISTOLOGY   Historical fields only
+
+gut_n_images         Number of fields quantified
+gut_batch            Staining batch (2024 or 2026)
+gut_pS129_pct        Mean DAB-positive percent of muscularis and submucosa ROI
+gut_dab_intensity    Mean DAB concentration within positive pixels
+gut_dab_area_mm2     Total DAB-positive area in mm²
+gut_roi_area_mm2     Total region of interest area in mm²
+
+DUODENAL AGGREGATED α-SYN   Figures 1E and 1G
+
+Replicate 3 is the primary blot. Its supporting files are in the separate
+Figshare folder pko_dot_blot_rep3/. The normalized table links pos to mID.
+
+db_protein_ng_ul     Remeasured protein concentration of spotted lysate, ng/µL
+db_net_signal        Spot signal minus the median of unspotted positions 38–40
+db_per_ng_ul         db_net_signal / db_protein_ng_ul, modeled on a log10 scale
+
+Replicate 1 source    source_data/asyn dot blot/report_v3/inputs/rep1_measurements.txt
+Labeled copy          data/rep1_by_position.csv in the harmonized tabular archive
+
+Skip the initial row label 1. The next 40 tab-separated values are raw signals
+(raw_r1) for pos 1 through 40. Positions 1 through 37 have role sample.
+Join pos to Sample_number in pko_dot_blot_rep3/sample_key.xlsx or to pos in
+pko_dot_blot_rep3/rep3_normalized_table.csv. Positions 38 through 40 have
+role background and no mID. Replicate 1 is supporting material only.
+
+DUODENAL IL-1β   Figures 1F and 1G
+
+Analysis input   data/il1b_raw.csv
+Source summary   source_data/il1B/il1b_per_animal.csv
+
+il1b_od              Mean background-corrected OD of duplicate wells
+il1b_cv_pct          ELISA replicate CV, percent
+il1b_protein_mg_ml   BCA protein concentration in the ELISA tube, mg/mL
+il1b_pg_mg_raw       Stock pg/mL divided by protein in mg/mL. Three samples
+                     with negative corrected OD (4717-4, 4717-2 and 4691-1)
+                     have missing stock values represented here by zero.
+il1b_lloq_pg_mg      Animal-specific limit, (7.8 × 3) / il1b_protein_mg_ml
+il1b_pg_mg_used      Analysis value, pg/mg. For the nine below-standard
+                     samples use 11.7 / il1b_protein_mg_ml. Otherwise use
+                     il1b_pg_mg_raw. Models use log10 of this positive value.
+il1b_censored        TRUE for the nine samples below the in-well standard
+
+Of 28 samples at or above the assay floor, 16 had an ELISA CV over 15%.
+The BCA duplicate CV had a median of 3.6% and a maximum of 13.9%. The
+animal-specific limit ranged from 3.43 to 10.67 pg/mg.
+
+CHALLENGING BEAM   Figure 1H
+
+Trial file    source_data/Challenging Beam/inputs/beam.txt
+Trial key     mID, dpi and Trial
+
+Each suffix is 0dpi or 30dpi. Exclude the incomplete traversal by 4718-1
+at 30 dpi, trial 5, from all summaries. Sum Beam.Error1 through Beam.Error4
+per trial, counting blank tallies as zero. Average within mouse and day.
+
+Include              FALSE indicates substantial encouragement. Retain
+                     completed trials for error and step measures regardless
+                     of this flag. Use only TRUE trials for traversal time.
+beam_eps_*           Mean of trial-specific errors / Beam.Steps over all
+                     completed trials. The 30 dpi model adjusts for baseline.
+beam_err_*           Mean errors per completed trial
+beam_steps_*         Mean steps per completed trial
+beam_time_*          Mean time in seconds over completed trials with Include = TRUE
+
+The ratio beam_err_* / beam_steps_* weights trials by step count and generally
+differs from beam_eps_*. Earlier master tables also filtered errors and steps
+by Include. The revised table and companion code apply that flag only to time.
+In results/beam_by_mouse.csv, trials counts all completed trials for eps, err
+and steps. time_trials counts the subset contributing to time.
+
+FECAL OUTPUT AND BODY WEIGHT
+
+Fecal source     source_data/weight and fecal/pellets.txt
+Weight source    source_data/weight and fecal/weights.csv
+Weight summary   data/body_weight.csv
+
+pellets_*            Pellet count in a novel cage for 60 minutes at 0, 14 or 30 dpi
+fecal_moist_*        Percent water content at the corresponding time point
+bw_*                 Body weight in grams at 0, 2, 6, 10, 14, 18, 22, 26 or 30 dpi
+bw_pct_change_30dpi  Percent change from baseline weight to 30 dpi

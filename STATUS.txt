@@ -1,0 +1,29 @@
+REPRODUCTION CHECKS
+
+The study includes 37 mice, with 35 assessable for brainstem pathology.
+The revised code accepts the original Figshare tabular export and the
+harmonized export. The latter corrects four mean error and step columns.
+The primary errors-per-step outcome and manuscript estimates are unchanged.
+
+For a successful run, expect all of the following.
+
+  185 baseline and 184 follow-up beam trials
+  259 DMV outlines across 35 mice
+  120 DMV/NTS inclusions
+  9 IL-1β observations below the in-well standard
+  PKO inclusion rate ratio 9.95 (95% CI 2.36 to 41.89)
+  Pooled DMV OD difference +5.21 (95% CI 0.10 to 10.32), p = 0.046
+  Pooled beam difference +0.032 (95% CI 0.012 to 0.051), p = 0.002
+  168 baseline and 169 follow-up trials eligible for traversal time
+
+The five source crops for panels A and B were reconstructed from the section
+TIFFs and checked against the reference PNGs. A tables-only run preserves
+panels C through H and writes a distinctly named preview.
+
+The log identifies the convergence warning in the lighter staining batch.
+The exploratory permutation check returned 20,000 finite coefficients,
+including 192 fits with warnings in the reference environment. The reported
+genotype-by-treatment test uses the full-model likelihood ratio test.
+
+The data record has reserved DOI 10.6084/m9.figshare.35309632. Use the
+Figshare record for data terms and the repository for software terms.

@@ -1,0 +1,90 @@
+ASSAY AND SCORING NOTES
+
+BEAM
+
+The protocol permitted placing a hand behind the mouse to encourage forward
+movement. Trials requiring substantial encouragement were flagged
+(Include = FALSE) because traversal time was considered unreliable. Errors
+and steps remained scorable on completed trials regardless of this flag.
+
+Each of 37 mice had five scored trials at 0 and 30 days postinjection (dpi).
+Exclude the incomplete traversal by mouse 4718-1 at 30 dpi, trial 5, from
+all measures. Use all completed trials for errors, steps and errors per step
+(185 at baseline and 184 at 30 dpi). For traversal time alone, use completed
+trials with Include = TRUE (168 at baseline and 169 at 30 dpi).
+
+In source_data/Challenging Beam/inputs/beam.txt, sum Beam.Error1 through
+Beam.Error4 for each trial, treating blank tallies as zero. Divide by
+Beam.Steps for that trial, then average the ratios within mouse and day.
+Each trial receives equal weight. Dividing mean errors by mean steps would
+give more weight to trials with more steps. The manuscript reports errors
+per step. Traversal time is an exploratory measure.
+
+BRAINSTEM
+
+High- or medium-confidence Lewy body-like and compact somatic marks in the
+DMV and NTS contribute to the inclusion count. Within each section, average
+the positive, assessed exposure fractions of the available regions. Sum the
+section exposures per mouse. The count model uses the log of that sum as
+an offset. Mice 6824-1 and 4717-4 have no scorable sections.
+
+For DMV densitometry, select region == "DMV" in brainstem_region_od.csv.
+Use each outline's stored od_bg_corr (mean OD minus local ring background).
+The per-mouse value is sum(area_mm2 * od_bg_corr) / sum(area_mm2), over all
+DMV outlines for that mouse. Do not average sections first. The figure and
+model use this value multiplied by 1,000. The other four optical-density
+summaries in dmv_od_per_animal.csv use the same area weights. The companion
+code checks 259 outlines from 35 mice against the mouse-level tables.
+
+Use mouse and section_id to join the section export and image manifest.
+The section records contain plates 90, 91, 92, 93, 94 and 96. The export
+settings also list plate 95, but no section has that label. The manuscript
+reports a range of −7.07 to −7.67 mm relative to bregma. Section-specific
+anteroposterior coordinates are unavailable in the exports. No coordinates
+were interpolated.
+
+DUODENAL DOT BLOT
+
+All reported dot-blot results, including Figure 1E and 1G, use replicate 3
+alone. The experimental note in pko_dot_blot_rep3/notes.txt records 1.5 µL
+per spot. Lysates were initially adjusted to a common protein concentration.
+The exact target concentration is undocumented. Repeat BCA measurements
+showed residual differences.
+
+Subtract the median Mean of unspotted positions 38 through 40 from each
+sample's Mean. Divide this net signal by the remeasured protein concentration
+in ng/µL. Mouse 4723-2 remains in the primary analysis. The result measures
+normalized signal, not the mass of aggregated α-synuclein.
+
+Replicate 1 was an earlier blot of the same 37 samples. We compared the
+two blots to assess reproducibility. We did not average the blots or count
+the samples twice. To repeat this check, subtract the median raw_r1 of
+the three unspotted controls from each sample in data/rep1_by_position.csv.
+Match the 37 samples by mID to data/per_animal_master.csv and calculate
+the Pearson correlation with db_net_signal (replicate 3). The correlation
+of the two background-corrected signals before protein normalization was
+r = 0.92. Mouse 4723-2 had the highest signal on both blots.
+
+The first field of the replicate 1 export is the row label 1. The next
+40 fields correspond to spot positions 1 through 40 in order. Positions
+1 through 37 match Sample_number in pko_dot_blot_rep3/sample_key.xlsx
+and pos in that folder's rep3_normalized_table.csv. Positions 38 through
+40 are unspotted controls.
+
+DUODENAL IL-1β
+
+The lowest in-well assay standard was 7.8 pg/mL (Proteintech KE10003).
+The threefold dilution gives a stock-equivalent limit of 23.4 pg/mL.
+For each of the nine below-standard observations, use half that limit
+(11.7 pg/mL) divided by the sample's protein concentration in mg/mL.
+The result is in pg/mg. Both the raw derived values and analysis values
+are retained. Left-censored regression is a sensitivity analysis.
+
+INTERPRETATION
+
+Both PKO and WT PFF/PBS brainstem inclusion contrasts come from the full
+model with sex as a covariate. Neither contrast has a multiplicity adjustment.
+Within-genotype treatment contrasts for biochemical and beam outcomes use
+Sidak adjustment across the two genotypes. Tests are two-sided with no
+global multiplicity adjustment across endpoints. Cross-tissue and
+brainstem-beam associations are exploratory.

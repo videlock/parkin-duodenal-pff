@@ -1,0 +1,12 @@
+panel,content,source,section_image
+A,PKO PBS DMV,images/figure_crops/rep_4691-3_93_PKO_PBS_1250x350um_bar200um_wb.png,4691-3_XY05-01_10x.tif
+A,PKO PFF DMV,images/figure_crops/rep_6825-2_93_PKO_PFF_1250x350um_bar200um_wb.png,6825-2_XY13-05_10x.tif
+A,WT PBS DMV,images/figure_crops/rep_4723-2_96_WT_PBS_1250x350um_bar200um_wb.png,4723-2_XY09-01_10x.tif
+A,WT PFF DMV,images/figure_crops/rep_4719-1_96_WT_PFF_1250x350um_bar200um_wb.png,4719-1_XY01-09R_10x.tif
+B,Separate PKO PFF mouse inset,images/figure_crops/inset_6835-3_93_PKO_PFF_320x172um_bar50um.png,6835-3_XY01-13R_10x.tif
+C,Inclusion rate,data/per_animal_master.csv (bs_marks / bs_exposure),
+D,Area-weighted DMV optical density,data/dmv_od_per_animal.csv (od_bg_corr x 1000) verified from source_data/brainstem pathology/inputs/brainstem_region_od.csv,
+E,Duodenal aggregates,data/per_animal_master.csv (db_per_ng_ul),
+F,Duodenal IL-1beta,data/il1b_raw.csv (recomputed il1b_pg_mg_used),
+G,IL-1beta versus aggregates,data/il1b_raw.csv and data/per_animal_master.csv (il1b_pg_mg_used and db_per_ng_ul),
+H,Beam errors per step,source_data/Challenging Beam/inputs/beam.txt (mean trial errors per step at 30 dpi adjusted for baseline),
