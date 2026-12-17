@@ -1,0 +1,86 @@
+---
+title: "Study population and measurement availability"
+---
+
+Each mouse has one study ID. The mouse key identifies wildtype animals as C57. We use WT throughout the analyses.
+
+## Read and verify the source tables
+
+```{r ch01-1, purl=FALSE, results="hide"}
+source("code/setup.R")
+```
+
+## Study groups
+
+Compare the mouse key with the deposited master table. Counts below refer to mice, irrespective of the number of trials or sections.
+
+```{r ch01-2}
+m |>
+  count(GT, Tx, Sex) |>
+  pivot_wider(names_from = Sex, values_from = n) |>
+  mutate(Total = F + M) |>
+  knitr::kable(row.names = FALSE, col.names = c("Genotype", "Injection", "Female", "Male", "Total"))
+```
+
+Of the `r nrow(m)` mice, `r nrow(bs)` had assessable brainstem tissue. The number of assessable section equivalents ranged from `r round(min(bs$bs_exposure), 2)` to `r round(max(bs$bs_exposure), 2)` per mouse. The inclusion model accounts for this variation in tissue coverage.
+
+## Availability by outcome
+
+Each cell gives the number of mice with an observed value. The beam analysis requires measurements at both visits.
+
+```{r availability}
+m |>
+  group_by(GT, Tx) |>
+  summarise(
+    Inclusions = sum(!is.na(bs_marks) & bs_exposure > 0),
+    Density = sum(!is.na(dmv_od_bg_corr)),
+    Aggregates = sum(!is.na(db_per_ng_ul)),
+    Cytokine = sum(!is.na(il1b_pg_mg_used)),
+    Beam = sum(complete.cases(beam_eps_0dpi, beam_eps_30dpi)),
+    .groups = "drop"
+  ) |>
+  knitr::kable(row.names = FALSE)
+```
+
+## Gastrointestinal measurements by visit
+
+No PKO mouse in the PBS group had a day 0 water measurement. Requiring baseline water content would therefore remove that group from both follow-up analyses.
+
+```{r visits}
+m |>
+  group_by(GT, Tx, Sex) |>
+  summarise(across(matches("^(fecal_moist|pellets)_"), ~ sum(!is.na(.x))),
+            .groups = "drop") |>
+  dplyr::select(GT, Tx, Sex, starts_with("pellets"), starts_with("fecal")) |>
+  knitr::kable(row.names = FALSE, col.names = c("Genotype", "Injection", "Sex",
+    paste("Pellets, day", c(0, 14, 30)), paste("Water, day", c(0, 14, 30))))
+```
+
+## Source checks
+
+The import verified the mouse labels and reconstructed beam performance from individual trials. It also checked the area-weighted DMV measurements for `r nrow(inputs$od)` mice against `r nrow(inputs$outlines)` outlines.
+
+```{r trial-checks}
+inputs$beam |>
+  group_by(dpi) |>
+  summarise(
+    mice = n_distinct(mID),
+    completed = sum(trials),
+    timed = sum(time_trials)
+  ) |>
+  knitr::kable(row.names = FALSE, col.names = c("Day", "Mice", "Completed trials", "Eligible times"))
+```
+
+## Provenance
+
+These hashes identify the exact files used for this run. The mouse-level export includes trial-derived beam means.
+
+```{r ch01-4}
+write_csv(inputs$beam, file.path(RESULTS, "beam_by_mouse.csv"))
+write_csv(inputs$master, file.path(RESULTS, "per_animal_analysis.csv"))
+write_csv(data.frame(
+  file = inputs$files,
+  sha256 = vapply(file.path(ROOT, inputs$files), digest::digest, character(1),
+                  algo = "sha256", file = TRUE)
+), file.path(RESULTS, "source_manifest.csv"))
+```

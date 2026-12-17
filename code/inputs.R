@@ -19,7 +19,8 @@ required_inputs <- function(root) {
     "per_animal_master.csv", "mice.txt", "dmv_od_per_animal.csv", "il1b_raw.csv",
     "brainstem_region_counts.csv", "EXPORT_INFO.json", "brainstem_analysis_sections.csv",
     "brainstem_analysis_coverage.csv", "brainstem_analysis_data.csv", "body_weight.csv"
-  )), "source_data/Challenging Beam/inputs/beam.txt",
+  )), "source_data/weight and fecal/pellets.txt", "source_data/weight and fecal/weights.csv",
+      "source_data/Challenging Beam/inputs/beam.txt",
       "source_data/brainstem pathology/inputs/brainstem_region_od.csv")
   absent <- files[!file.exists(file.path(root, files))]
   if (length(absent)) stop(
@@ -96,15 +97,15 @@ verify_dmv <- function(root, master) {
     check_values(w, od[[v]], paste("area-weighted", v))
     if (!is.na(fields[[v]])) check_values(w, master[[fields[[v]]]][j], fields[[v]])
   }
-  cat("Verified area-weighted DMV measurements for", nrow(od), "mice and", nrow(x), "outlines.\n")
   # Preserve the exact stored precision after verification, including for ranks.
-  od
+  list(summary = od, outlines = x)
 }
 
 analysis_inputs <- function(root = tabular_dir()) {
   paths <- required_inputs(root)
   m <- read.csv(file.path(root, "data/per_animal_master.csv"))
   stopifnot(nrow(m) == 37L, !anyNA(m$mID), !anyDuplicated(m$mID))
+  m <- fecal_inputs(root, m)
   beam <- beam_means(root, m)
   for (day in c(0, 30)) {
     z <- beam[beam$dpi == day, ]
@@ -113,10 +114,44 @@ analysis_inputs <- function(root = tabular_dir()) {
     cols <- paste0("beam_", fields, "_", day, "dpi")
     check_values(z$eps, m[[cols[1]]], cols[1])
     check_values(z$time, m[[cols[4]]], cols[4])
-    changed <- rowSums(abs(m[cols] - z[fields]) > 1e-10) > 0
-    cat(sprintf("Beam at %d dpi: %d completed trials, %d eligible times, %d mice. Means updated for %d mice.\n",
-                day, sum(z$trials), sum(z$time_trials), nrow(z), sum(changed)))
     m[cols] <- z[fields]
   }
-  list(master = m, beam = beam, od = verify_dmv(root, m), files = paths)
+  dmv <- verify_dmv(root, m)
+  list(master = m, beam = beam, od = dmv$summary,
+       outlines = dmv$outlines, files = paths)
+}
+
+# Keep the deposited precision after checking moisture against wet and dry mass.
+fecal_inputs <- function(root, m) {
+  x <- read.delim(file.path(root, "source_data/weight and fecal/pellets.txt"),
+                  check.names = FALSE)
+  stopifnot(!anyDuplicated(x[c("mID", "dpi")]), nrow(x) == 111)
+  for (day in c(0, 14, 30)) {
+    z <- subset(x, dpi == day)
+    stopifnot(setequal(z$mID, m$mID))
+    z <- z[match(m$mID, z$mID), ]
+    derived <- with(z, 100 * (1 - Fecal.Weight.D / Fecal.Weight.W))
+    water <- z[["%Moisture"]]
+    ok <- !is.na(water)
+    stopifnot(identical(ok, !is.na(derived)))
+    check_values(derived[ok], water[ok], "water content", 0.00005)
+    for (field in c("pellets", "fecal_moist")) {
+      name <- paste0(field, "_", day, "dpi")
+      value <- if (field == "pellets") z[["60"]] else water
+      stopifnot(isTRUE(all.equal(m[[name]], value, tolerance = 1e-10)))
+      m[[name]] <- value
+    }
+  }
+  m
+}
+
+weight_inputs <- function(root) {
+  w <- read.csv(file.path(root, "source_data/weight and fecal/weights.csv"))
+  ref <- read.csv(file.path(root, "data/body_weight.csv"))
+  stopifnot(!anyDuplicated(w$mID), !anyDuplicated(ref$mID), setequal(w$mID, ref$mID))
+  w <- w[match(ref$mID, w$mID), ]
+  names(w) <- sub("^bw_dpi", "bw_", names(w))
+  w$bw_pct_change_30dpi <- 100 * (w$bw_30 - w$bw_0) / w$bw_0
+  for (v in names(w)) stopifnot(isTRUE(all.equal(w[[v]], ref[[v]], tolerance = 1e-10)))
+  cbind(ref[c("GT", "Tx", "Sex")], w)
 }

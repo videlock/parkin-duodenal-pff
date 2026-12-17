@@ -1,0 +1,27 @@
+---
+title: "Duodenal α-synuclein fibrils in parkin-null and wildtype mice"
+subtitle: "Analysis guide"
+---
+
+Each report contains the R code, model output and individual observations or summaries used to verify a part of the study. Start with any report. To rerun the code, open the corresponding Quarto document in the repository with the Figshare tables installed.
+
+[Download all eight reports with R code (PDF)](analysis_reports.pdf)
+
+## Results
+
+| Question | Analysis |
+|---|---|
+| Which mice contributed to each endpoint? | [Study population](analysis/01_study_population.html) |
+| How did weight, pellet output and fecal water change? | [Body weight and gastrointestinal outcomes](analysis/02_weight_and_gastrointestinal.html) |
+| How did inclusion rates and optical density differ? | [Brainstem pathology, Figure 1C–D](analysis/03_brainstem_pathology.html) |
+| How were the two duodenal measures related? | [Aggregates and IL-1β, Figure 1E–G](analysis/04_duodenal_pathology.html) |
+| Did duodenal and brainstem outcomes covary? | [Cross-tissue associations](analysis/05_cross_tissue_associations.html) |
+| How did mice perform on the challenging beam? | [Motor performance, Figure 1H](analysis/06_motor_performance.html) |
+| How did outcomes vary by sex? | [Sex as a biological variable](analysis/07_sex_as_a_biological_variable.html) |
+| How sensitive was the inclusion interaction test? | [Exploratory permutation](analysis/08_permutation.html) |
+
+## Figures and supplement
+
+- [Figure 1 and symbol key](figures/figure_1.html)
+- [Figure S1 and symbol key](figures/figure_s1.html)
+- [Supplementary material, Figure S1 and Tables S1–S3](supplement/supplementary_material.pdf)

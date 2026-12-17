@@ -51,14 +51,20 @@ dmv_outlines         Count of contributing outlines (n_outlines)
 dmv_od_bg_corr       Area-weighted mean of od_bg_corr, each outline's mean
                      OD minus its local ring background. Figure 1D uses
                      1,000 times the stored value.
-dmv_iod_corr_mm2     Area-weighted mean of iod_corr_mm2, integrated corrected
-                     OD per mm²
-dmv_pos_frac_20      Area-weighted mean of pos_frac_20, the fraction of pixels
-                     exceeding the threshold of 20
-dmv_od_mean_raw      Area-weighted mean of od_mean before background correction
+dmv_iod_corr_mm2     Historical area-weighted average of positive integrated
+                     OD (OD·mm²). Each outline already incorporates pixel area.
+                     Excluded from model comparisons to avoid weighting twice.
+dmv_pos_frac_20      Area-weighted fraction of pixels with OD strictly greater
+                     than the local ring tissue median plus 0.20 OD units.
+dmv_od_mean_raw      Area-weighted mean OD before local background correction.
+                     Used only to describe staining batches.
 
-The mouse file also gives od_bg_lo_corr, an alternative background correction
-summarized with the same area weights.
+od_bg_lo_corr subtracts the mean of the lower half of eligible sector medians
+(up to four of eight angular sectors). od_excess_med subtracts each outline’s
+own median from its mean OD. tissue_frac is the fraction of unmasked outline
+pixels with OD ≥ 0.03. It can vary with staining as well as tissue coverage.
+The batch share is the fraction of a mouse’s total DMV outline area from
+the batch with the higher mean section DAB intensity.
 
 DUODENAL pSer129 HISTOLOGY   Historical fields only
 
@@ -98,15 +104,15 @@ il1b_protein_mg_ml   BCA protein concentration in the ELISA tube, mg/mL
 il1b_pg_mg_raw       Stock pg/mL divided by protein in mg/mL. Three samples
                      with negative corrected OD (4717-4, 4717-2 and 4691-1)
                      have missing stock values represented here by zero.
-il1b_lloq_pg_mg      Animal-specific limit, (7.8 × 3) / il1b_protein_mg_ml
+il1b_lloq_pg_mg      Protein-normalized lowest standard concentration, (7.8 × 3) / il1b_protein_mg_ml
 il1b_pg_mg_used      Analysis value, pg/mg. For the nine below-standard
                      samples use 11.7 / il1b_protein_mg_ml. Otherwise use
                      il1b_pg_mg_raw. Models use log10 of this positive value.
-il1b_censored        TRUE for the nine samples below the in-well standard
+il1b_censored        TRUE for the nine samples below the lowest ELISA standard concentration
 
-Of 28 samples at or above the assay floor, 16 had an ELISA CV over 15%.
+Of 28 samples at or above the lowest standard concentration, 16 had an ELISA CV over 15%.
 The BCA duplicate CV had a median of 3.6% and a maximum of 13.9%. The
-animal-specific limit ranged from 3.43 to 10.67 pg/mg.
+protein-normalized lowest standard concentration ranged from 3.43 to 10.67 pg/mg.
 
 CHALLENGING BEAM   Figure 1H
 

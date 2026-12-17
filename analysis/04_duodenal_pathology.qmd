@@ -1,0 +1,302 @@
+---
+title: "Duodenal aggregates and IL-1β · Figure 1E–G"
+---
+
+We measured aggregated α-synuclein and IL-1β in the duodenum. Both assays use protein normalization. We fitted the models on the log₁₀ scale and report PFF/PBS ratios of geometric means. In panels E and F, circles indicate females and triangles indicate males.
+
+## Read and verify the source tables
+
+```{r ch04-1, purl=FALSE, results="hide"}
+source("code/setup.R")
+```
+
+## Aggregated α-synuclein · E
+
+We verified each normalized dot-blot value by dividing the net signal by the protein concentration. The interaction tests whether the PFF/PBS ratio differs between genotypes.
+
+```{r ch04-2}
+check_values(m$db_net_signal / m$db_protein_ng_ul, m$db_per_ng_ul, "dot blot")
+m_db <- lm(l_db ~ GT * Tx + Sex, m)
+Anova(m_db, type = 2)
+```
+
+### PFF versus PBS within each genotype
+
+We applied the Šidák adjustment across the two treatment comparisons. Exponentiating the log₁₀ differences and confidence limits returns them to the ratio scale.
+
+```{r aggregate-ratios}
+ct_db <- summary(
+  contrast(emmeans(m_db, ~ Tx | GT), "revpairwise"),
+  infer = TRUE,
+  adjust = "sidak",
+  by = NULL
+)
+contrast_table(ct_db, log_scale = TRUE)
+```
+
+### Genotype comparison in PBS mice
+
+We compared PKO and WT mice within the PBS group without a multiplicity adjustment. The contrast is on the log₁₀ scale.
+
+```{r control-genotypes}
+genotype_means <- emmeans(m_db, ~ GT | Tx)
+control_contrast <- contrast(genotype_means, "revpairwise")
+summary(control_contrast, infer = TRUE, adjust = "none") |>
+  filter(Tx == "PBS")
+```
+
+### Influence of mouse 4723-2
+
+We repeated the interaction test after excluding mouse 4723-2, which had a high WT PBS signal. The primary analysis included all mice.
+
+```{r aggregate-sensitivity}
+aggregate_sensitivity <- lm(
+  l_db ~ GT * Tx + Sex,
+  data = filter(m, mID != "4723-2")
+)
+Anova(aggregate_sensitivity, type = 2)
+```
+
+### Draw panel E
+
+```{r part4-0}
+db_bars <- as.data.frame(emmeans(m_db, ~ Tx | GT)) |>
+  transmute(
+    GT,
+    Tx,
+    mid = 10^emmean,
+    lo = 10^(emmean - SE),
+    hi = 10^(emmean + SE)
+  )
+db_note <- sprintf(
+  "treatment × genotype %s\nPKO %.2f× (%.2f-%.2f)\nWT %.2f× (%.2f-%.2f), Sidak",
+  fmt_p(Anova(m_db, type = 2)["GT:Tx", "Pr(>F)"]),
+  10^ct_db$estimate[ct_db$GT == "PKO"],
+  10^ct_db$lower.CL[ct_db$GT == "PKO"],
+  10^ct_db$upper.CL[ct_db$GT == "PKO"],
+  10^ct_db$estimate[ct_db$GT == "WT"],
+  10^ct_db$lower.CL[ct_db$GT == "WT"],
+  10^ct_db$upper.CL[ct_db$GT == "WT"]
+)
+p_db <- panel(
+  mutate(m, y = db_per_ng_ul),
+  db_bars,
+  note = db_note,
+  ylab = "Aggregated α-Syn\n(signal per ng/µl protein)",
+  trans = "log10",
+  ybreaks = c(0.05, 0.1, 0.25, 0.5, 1, 2.5),
+  ylabels = c("0.05", "0.1", "0.25", "0.5", "1", "2.5")
+)
+PANELS$dotblot <- p_db
+```
+
+```{r ch04-3, purl=FALSE}
+p_db
+```
+
+## Duodenal IL-1β · F
+
+The lowest standard concentration on the ELISA curve was `r LOWEST_STANDARD` pg/mL. For the `r sum(norm_il$il1b_censored)` measurements below it, we assigned half that concentration, corrected for the threefold sample dilution and normalized to protein concentration. Open symbols identify these observations.
+
+```{r below-standard}
+norm_il |>
+  filter(il1b_censored) |>
+  dplyr::select(mID, il1b_protein_mg_ml, il1b_lloq_pg_mg, il1b_pg_mg_used) |>
+  knitr::kable(row.names = FALSE, digits = 3, col.names = c("Mouse", "Protein (mg/mL)",
+                                         "Lowest standard (pg/mg)", "Assigned (pg/mg)"))
+```
+
+### Pooled and genotype-specific estimates
+
+The additive model estimates a common treatment ratio. The interaction model provides the genotype-specific estimates and tests whether they differ.
+
+```{r cytokine-models}
+m_il <- lm(l_il1b ~ GT * Tx + Sex, m)
+m_il0 <- lm(l_il1b ~ GT + Tx + Sex, m)
+ci_il <- confint(m_il0)["TxPFF", ]
+summary(m_il0)$coefficients
+Anova(m_il, type = 2)
+```
+
+The pooled PFF/PBS ratio was **`r round(10^coef(m_il0)["TxPFF"], 2)`** (95% CI `r round(10^ci_il[1], 2)` to `r round(10^ci_il[2], 2)`, `r fmt_p(coef(summary(m_il0))["TxPFF", 4])`).
+
+```{r cytokine-ratios}
+ct_il <- summary(
+  contrast(emmeans(m_il, ~ Tx | GT), "revpairwise"),
+  infer = TRUE,
+  adjust = "sidak",
+  by = NULL
+)
+contrast_table(ct_il, log_scale = TRUE)
+```
+
+### Draw panel F
+
+```{r part4-2}
+il_bars <- as.data.frame(emmeans(m_il, ~ Tx | GT)) |>
+  transmute(
+    GT,
+    Tx,
+    mid = 10^emmean,
+    lo = 10^(emmean - SE),
+    hi = 10^(emmean + SE)
+  )
+il_note <- sprintf(
+  "pooled %.2f× (%.2f-%.2f)\n%s; interaction %s",
+  10^coef(m_il0)["TxPFF"],
+  10^ci_il[1],
+  10^ci_il[2],
+  fmt_p(summary(m_il0)$coefficients["TxPFF", 4]),
+  fmt_p(Anova(m_il, type = 2)["GT:Tx", "Pr(>F)"])
+)
+p_il <- panel(
+  mutate(m, y = il1b_pg_mg_used, censored = il1b_censored),
+  il_bars,
+  ylab = "Duodenal IL-1β\n(pg per mg protein)",
+  trans = "log10",
+  ybreaks = c(2, 5, 10, 20, 50),
+  ylabels = c("2", "5", "10", "20", "50"),
+  note = il_note,
+  open = "censored"
+)
+PANELS$il1b <- p_il
+```
+
+```{r ch04-5, purl=FALSE}
+p_il
+```
+
+## Local association · G
+
+We ranked the two protein-normalized measurements across all mice.
+
+```{r local-ranks}
+r_all <- cor.test(m$l_db, m$l_il1b, method = "spearman")
+r_all
+```
+
+### Measurements at or above the lowest standard concentration
+
+```{r local-detected}
+detected <- filter(m, !il1b_censored)
+with(detected, cor.test(l_db, l_il1b, method = "spearman"))
+```
+
+### Additional subsets
+
+```{r local-subsets}
+with(filter(m, mID != "4723-2"), cor.test(l_db, l_il1b, method = "spearman"))
+with(filter(m, GT == "PKO"), cor.test(l_db, l_il1b, method = "spearman"))
+```
+
+### Association within genotype–treatment groups
+
+We subtracted each group’s mean on the log₁₀ scale before ranking. This removes differences in group means while retaining variation among mice in the same group.
+
+```{r part4-3}
+crc <- m |>
+  group_by(GT, Tx) |>
+  mutate(ldc = l_db - mean(l_db), lcc = l_il1b - mean(l_il1b)) |>
+  ungroup()
+r_ctr <- cor.test(crc$ldc, crc$lcc, method = "spearman")
+r_ctr
+```
+
+The centered correlation was `r round(r_ctr$estimate, 2)` (`r fmt_p(r_ctr$p.value)`).
+
+A separate regression estimates the log-scale slope after adjustment for genotype, treatment, their interaction and sex.
+
+```{r local-slope}
+local_model <- lm(l_il1b ~ l_db + GT * Tx + Sex, m)
+summary(local_model)$coefficients
+aggregate_slope <- coef(summary(local_model))["l_db", ]
+partial_r <- aggregate_slope[3] / sqrt(aggregate_slope[3]^2 + df.residual(local_model))
+```
+
+The adjusted slope was `r round(aggregate_slope[1], 2)` (partial *r* = `r round(partial_r, 3)`, `r fmt_p(aggregate_slope[4])`). Measurements at a single visit cannot establish which change preceded the other.
+
+### Draw panel G
+
+Squares represent PKO mice and circles represent WT mice. Open symbols indicate IL-1β measurements below the standard. The line shows an unadjusted fit on log axes.
+
+```{r part4-4}
+cr_note <- sprintf(
+  "Spearman ρ = %.2f, %s\ngroup-centered ρ = %.2f, %s",
+  r_all$estimate,
+  fmt_p(r_all$p.value),
+  r_ctr$estimate,
+  fmt_p(r_ctr$p.value)
+)
+# Rectangles distinguish the treatment colours from the genotype symbols.
+panel_g_key <- function(data, params, size) {
+  if (data$shape != 95) return(draw_key_point(data, params, size))
+  grid::rectGrob(
+    width = 0.88, height = 0.36,
+    gp = grid::gpar(fill = data$colour, col = NA)
+  )
+}
+
+p_cr <- ggplot(
+  mutate(m, GTd = factor(as.character(GT), GT_DISP)),
+  aes(db_per_ng_ul, il1b_pg_mg_used)
+) +
+  geom_smooth(
+    method = "lm",
+    formula = y ~ x,
+    se = FALSE,
+    colour = "grey60",
+    linewidth = 0.4
+  ) +
+  geom_point(
+    aes(colour = Tx, shape = interaction(GTd, il1b_censored)),
+    key_glyph = panel_g_key,
+    size = 1.3,
+    stroke = 0.4,
+    alpha = 0.9
+  ) +
+  scale_shape_manual(
+    values = c(PKO.FALSE = 15, WT.FALSE = 16, PKO.TRUE = 0, WT.TRUE = 1),
+    breaks = c("WT.FALSE", "PKO.FALSE"),
+    labels = c("WT", "PKO")
+  ) +
+  scale_colour_manual(values = TX_COL, breaks = TX_LEV) +
+  guides(
+    colour = guide_legend(
+      title = NULL, order = 1,
+      override.aes = list(shape = 95, alpha = 1)
+    ),
+    shape = guide_legend(
+      title = NULL, order = 2,
+      override.aes = list(colour = "black", size = 2, alpha = 1)
+    )
+  ) +
+  scale_x_log10(
+    breaks = c(0.05, 0.1, 0.25, 0.5, 1, 2.5),
+    labels = c("0.05", "0.1", "0.25", "0.5", "1", "2.5")
+  ) +
+  scale_y_log10(breaks = c(2, 5, 10, 20, 50), labels = c("2", "5", "10", "20", "50")) +
+  labs(
+    x = "Aggregated α-Syn (per ng/µl)",
+    y = "Duodenal IL-1β (pg/mg)",
+    caption = cr_note
+  ) +
+  theme_panel() +
+  theme(
+    legend.position = "inside",
+    legend.position.inside = c(0.025, 0.97),
+    legend.justification.inside = c(0, 1),
+    legend.box = "horizontal",
+    legend.spacing.x = unit(4, "pt"),
+    legend.key.size = unit(10, "pt"),
+    legend.text = element_text(size = 7, margin = margin(l = 2)),
+    legend.margin = margin(0, 0, 0, 0),
+    legend.background = element_blank(),
+    axis.text.x = element_text(face = "plain", size = BASE * 0.95, colour = "grey20"),
+    axis.title.x = element_text(size = BASE, margin = margin(t = 2))
+  )
+PANELS$db_il1b <- p_cr
+```
+
+```{r ch04-7, purl=FALSE}
+p_cr
+```

@@ -1,0 +1,166 @@
+---
+format:
+  typst:
+    papersize: us-letter
+    margin:
+      x: 0.75in
+      y: 0.8in
+    fontsize: 10.5pt
+    number-sections: false
+    include-in-header:
+      text: |
+        #set page(footer: context [#text(size: 9pt, fill: rgb("38586b"))[Yehya et al.  ·  Supplementary material] #h(1fr) #counter(page).display("1 / 1", both: true)])
+        #show heading: set text(fill: rgb("173e56"))
+        #set par(justify: false)
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r, include=FALSE}
+source("code/setup.R")
+invisible(capture.output({
+  for (i in c(2, 3, 4, 6, 7)) chapter(i)
+  permutation <- permutation_check(bs, m_bs)
+  source("code/figure_s1.R")
+  out <- "results/cross_tissue_output"
+  chapter(5)
+}))
+pval <- function(p) ifelse(p < .001, "\\<0.001", sprintf("%.3f", p))
+interval <- function(x, digits = 2) {
+  vals <- formatC(unname(x), digits = digits, format = "f")
+  sprintf("%s (%s to %s)", vals[1], vals[2], vals[3])
+}
+tab <- function(x, widths) {
+  cells <- function(z) paste0("[", z, "]", collapse = ", ")
+  cat("\n```{=typst}\n#block[\n#set text(size: 9pt)\n#table(\n",
+      "columns: (", paste0(widths, "fr", collapse=", "), "),\n",
+      "align: (left,", paste(rep("right", ncol(x)-1),collapse=", "), "),\n",
+      "stroke: none, inset: 6pt,\n",
+      'fill: (_, y) => if y == 0 {rgb("dce9ef")} else if calc.even(y) {rgb("f2f6f8")},\n',
+      "table.header(",cells(paste0("*",names(x),"*")),"),\n",
+      cells(as.vector(t(as.matrix(x)))),")\n]\n```\n\n", sep = "")
+}
+```
+
+**Supplementary material**
+
+# Duodenal α-synuclein fibrils induce brainstem pathology in parkin-null and wildtype mice
+
+## Figure S1. Body weight and gastrointestinal outcomes
+
+```{r, out.width="100%", fig.width=7.2, fig.height=5.6, dpi=360}
+print(s1)
+```
+
+**A** Body weight relative to each mouse’s day 0 weight. Points show means ± SE for each treatment within genotype. One mouse lacked a measurement at 18 days post-injection (dpi).
+
+**B** Fecal pellets collected over 60 minutes (14 dpi, n = 34, 30 dpi, n = 37). **C** Water content as a percentage of wet mass (14 dpi, n = 33, 30 dpi, n = 37). **D** The same observations as in C grouped by sex across genotypes and treatments.
+
+Blue indicates phosphate-buffered saline (PBS) and red indicates α-synuclein preformed fibrils (PFF). In B–D, circles represent females, triangles represent males and black bars indicate unadjusted means. WT, wildtype. PKO, parkin-null.
+
+{{< pagebreak >}}
+
+# Table S1. Sex-associated differences across outcomes
+
+Female and male counts refer to the mice included in each model. The study included `r sum(m$Sex == 'F')` females and `r sum(m$Sex == 'M')` males. Two mice lacked assessable brainstem tissue.
+
+```{r, results='asis'}
+groups <- m |> count(GT, Tx, Sex) |> pivot_wider(names_from = Sex, values_from = n)
+tab(data.frame(Group = paste(groups$GT, groups$Tx), Female = groups$F, Male = groups$M,
+               Total = groups$F + groups$M), c(3,1,1,1))
+```
+
+## Adjusted contrasts and treatment-by-sex tests
+
+```{r, results='asis'}
+labels <- c(inclusions="Inclusion rate (RR)", density="DMV optical density (×1,000)",
+            aggregates="Aggregated α-Syn (ratio)", cytokine="IL-1β (ratio)",
+            beam="Beam errors per step", weight="Weight change (pp)",
+            pellets14="Pellets, 14 dpi", pellets30="Pellets, 30 dpi",
+            water14="Water, 14 dpi (pp)", water30="Water, 30 dpi (pp)")
+z <- sex_results
+est <- vapply(seq_len(nrow(z)), function(i)
+  interval(unlist(z[i,c("estimate","lower","upper")]), if(z$outcome[i]=="beam") 4 else 2), "")
+tab(data.frame(Outcome = labels[z$outcome], "F/M" = paste(z$female,z$male,sep="/"),
+               "Estimate (95% CI)" = est, "Sex P" = pval(z$p),
+               "Tx × sex P" = pval(z$interaction_p), check.names=FALSE), c(3.4,1,3.7,1.1,1.5))
+```
+
+**Estimates.** The inclusion rate ratio (RR) and geometric mean ratios compare males with females. Other estimates are male minus female differences. Ratios above one and differences above zero indicate higher measurements in males. Weight change and fecal water are expressed in percentage points (pp). DMV, dorsal motor nucleus of the vagus.
+
+**Models.** Each model included treatment (Tx), genotype, their interaction and sex. Beam and pellet models included the corresponding day 0 measurement. No PKO PBS mouse had a day 0 water measurement, so water models used follow-up measurements alone. Inclusion counts used a negative binomial model with log assessable section equivalents as an offset.
+
+**Interpretation.** The last column tests the additional treatment-by-sex term by likelihood ratio for counts and by F test otherwise. These exploratory P values are unadjusted across outcomes. Small groups limit precision for sex-specific treatment responses.
+
+{{< pagebreak >}}
+
+# Table S2. Sensitivity analyses
+
+## Brainstem inclusion rates
+
+Estimates compare PFF with PBS. The PKO-only model includes sex. The pooled models include genotype and sex. All models use the same exposure offset.
+
+```{r, results='asis'}
+tab(data.frame("Analysis" = c("Full cohort, pooled", "PKO mice only", "Intact sections, pooled", "Darker batch, pooled"),
+  n = c(nrow(bs), nrow(pko), intact$n, darker$n),
+  "Rate ratio (95% CI)" = vapply(list(rr,rr_p,intact$ratio,darker$ratio),interval,""),
+  P = pval(c(coef(summary(m_bs0))["TxPFF",4],coef(summary(m_pko))["TxPFF",4],intact$p,darker$p)),
+  check.names=FALSE), c(3.4, .6, 3, 1))
+```
+
+The intact-section analysis retained sections with one full section equivalent. The darker batch had the higher mean staining intensity. In the lighter staining batch, no PBS-treated PKO mouse had inclusions, so we could not estimate the PKO PFF/PBS rate ratio. The pooled fit reached its iteration limit and is omitted.
+
+## Interaction and alternative specifications
+
+```{r, results='asis'}
+tests <- data.frame(
+  Outcome = c("Inclusions", "Inclusions", "Beam errors per step"),
+  Model = c(
+    "Negative binomial, likelihood ratio",
+    "Within-genotype permutation",
+    "Additional adjustment for traversal time"
+  ),
+  Test = c("Tx × genotype", "Tx × genotype", "Treatment"),
+  P = pval(c(
+    p_i,
+    permutation$p,
+    Anova(beam_time_fit, type = 2)["Tx", "Pr(>F)"]
+  ))
+)
+tab(tests, c(2.1, 4.5, 1.9, 1))
+```
+
+**Permutation.** The exploratory test compared absolute log interaction coefficients after shuffling treatment within genotype. Of 20,000 draws, `r format(permutation$finite, big.mark = ",")` yielded finite estimates and `r permutation$flagged` generated warnings or errors. Finite coefficients were retained. Allocation by cage limits exchangeability. The likelihood ratio test is the primary interaction test.
+
+**Beam.** The model retained baseline performance, treatment, genotype, their interaction and sex. Traversal time at 30 dpi was measured after treatment, which limits causal interpretation.
+
+{{< pagebreak >}}
+
+# Table S3. Exploratory rank correlations
+
+The cross-tissue comparisons include mice with both duodenal and brainstem measurements. Each mouse contributes one observation. Inclusion rates retain zero values.
+
+## Duodenal measures and brainstem pathology
+
+```{r, results='asis'}
+x <- subset(res, analysis %in% c("All mice", "Adjusted: GT*Tx + Sex", "PFF only", "PBS only"))
+tab(data.frame(Sample = ifelse(startsWith(x$analysis,"Adjusted"),"All, adjusted",x$analysis),
+  Duodenum = ifelse(x$gut=="db_per_ng_ul","Aggregated α-Syn","IL-1β"),
+  Brainstem = ifelse(x$brain=="bs_rate_exact","Inclusion rate","DMV density"),
+  n=x$n, "ρ"=sprintf("%.2f",x$rho), P=pval(x$p), "BH P"=pval(x$p_BH),check.names=FALSE),
+  c(2.2,2.8,2.3,.6,.8,1.1,1.1))
+```
+
+## Additional comparisons
+
+```{r, results='asis'}
+tab(data.frame(Comparison=c("IL-1β and aggregates, all mice","IL-1β and aggregates, group-centered",
+  "IL-1β and DMV density, PFF only, adjusted","Beam errors and inclusion rate, PFF only"),
+  n=c(nrow(m),nrow(crc),nrow(pff_mice), nrow(pff_beam)),
+  "ρ"=sprintf("%.2f",c(r_all$estimate,r_ctr$estimate,partial_rho, beam_correlation$estimate)),
+  P=pval(c(r_all$p.value,r_ctr$p.value,partial_p, beam_correlation$p.value)),check.names=FALSE),c(6, .7, 1, 1))
+```
+
+Spearman’s ρ uses within-sample ranks. Adjusted analyses remove genotype–treatment group and sex from ranks, or genotype and sex in PFF mice. Group centering subtracts each genotype–treatment mean on the log₁₀ scale before ranking. BH P denotes Benjamini–Hochberg adjustment within each four-comparison block above. Other P values are nominal.

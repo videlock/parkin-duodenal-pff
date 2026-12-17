@@ -1,0 +1,118 @@
+---
+title: "Challenging beam performance · Figure 1H"
+---
+
+For each trial we divided errors by steps, then averaged the trial ratios for each mouse. Trials with unreliable timing could still contribute scorable errors and steps.
+
+## Read and verify the source tables
+
+```{r ch06-1, purl=FALSE, results="hide"}
+source("code/setup.R")
+```
+
+## Trial availability
+
+One follow-up trial lacked complete video capture. Mouse 4718-1 remained in the analysis with its other trials.
+
+```{r beam-trials}
+inputs$beam |>
+  group_by(dpi) |>
+  summarise(across(c(trials, time_trials), sum)) |>
+  knitr::kable(row.names = FALSE, col.names = c("Day", "Scorable trials", "Eligible traversal times"))
+```
+
+## Errors per step at day 30
+
+We adjusted for each mouse’s day 0 performance. The full model tests whether the treatment difference varies by genotype. The additive model estimates a common difference across genotypes.
+
+```{r beam-models}
+b <- filter(m, !is.na(beam_eps_30dpi), !is.na(beam_eps_0dpi))
+m_bm <- lm(beam_eps_30dpi ~ beam_eps_0dpi + Tx * GT + Sex, b)
+m_bm0 <- lm(beam_eps_30dpi ~ beam_eps_0dpi + Tx + GT + Sex, b)
+ci_bm <- confint(m_bm0)["TxPFF", ]
+summary(m_bm0)$coefficients
+Anova(m_bm, type = 2)
+```
+
+Among `r nrow(b)` mice, the adjusted PFF−PBS difference was **`r round(coef(m_bm0)["TxPFF"], 4)` errors per step** (95% CI `r round(ci_bm[1], 4)` to `r round(ci_bm[2], 4)`, `r fmt_p(coef(summary(m_bm0))["TxPFF", 4])`).
+
+### Within-genotype contrasts
+
+The intervals and P values account for both comparisons using the Šidák adjustment.
+
+```{r beam-contrasts}
+ct_bm <- summary(
+  contrast(emmeans(m_bm, ~ Tx | GT), "revpairwise"),
+  infer = TRUE,
+  adjust = "sidak",
+  by = NULL
+)
+contrast_table(ct_bm, digits = 4)
+```
+
+## Traversal time
+
+We added day 30 traversal time to the full model to examine the sensitivity of the treatment comparison. Because treatment may affect traversal time, the additional adjustment changes the interpretation.
+
+```{r ch06-3}
+beam_time_fit <- lm(beam_eps_30dpi ~ beam_eps_0dpi + beam_time_30dpi + Tx * GT + Sex, b)
+Anova(beam_time_fit, type = 2)
+```
+
+### Traversal time as an exploratory outcome
+
+The following models treat day 30 traversal time as the outcome. Each row lists the predictors and the corresponding Type II test for treatment.
+
+```{r traversal-models}
+specifications <- c("Tx*GT + Sex + beam_time_0dpi", "Tx*GT + Sex",
+                    "Tx+GT + Sex + beam_time_0dpi", "Tx*GT + beam_time_0dpi", "Tx")
+map_dfr(specifications, function(f) {
+  fit <- lm(reformulate(f, "beam_time_30dpi"), b)
+  tibble(Predictors = f, P = Anova(fit, type = 2)["Tx", "Pr(>F)"])
+}) |> knitr::kable(row.names = FALSE, digits = 4)
+```
+
+## Association with brainstem inclusions
+
+For PFF-injected mice with assessable brainstem tissue, we correlated the observed day 30 error ratio with the inclusion rate.
+
+```{r beam-ranks}
+pff_beam <- filter(m, Tx == "PFF", !is.na(bs_rate_exact), !is.na(beam_eps_30dpi))
+beam_correlation <- cor.test(
+  pff_beam$bs_rate_exact,
+  pff_beam$beam_eps_30dpi,
+  method = "spearman", exact = FALSE
+)
+beam_correlation
+```
+
+Among `r nrow(pff_beam)` mice, higher inclusion rates were associated with fewer errors per step (Spearman’s ρ = `r round(beam_correlation$estimate, 2)`, `r fmt_p(beam_correlation$p.value)`). This exploratory association does not establish a protective effect of inclusions.
+
+## Figure 1H
+
+Points show observed performance for females (circles) and males (triangles). Bars show means adjusted for sex and baseline performance, with standard errors.
+
+```{r part6-0}
+bm_bars <- as.data.frame(emmeans(m_bm, ~ Tx | GT)) |>
+  transmute(GT, Tx, mid = emmean, lo = emmean - SE, hi = emmean + SE)
+bm_note <- sprintf(
+  "full cohort %+.3f (%.3f–%.3f)\n%s\ninteraction %s",
+  coef(m_bm0)["TxPFF"],
+  ci_bm[1],
+  ci_bm[2],
+  fmt_p(summary(m_bm0)$coefficients["TxPFF", 4]),
+  fmt_p(Anova(m_bm, type = 2)["Tx:GT", "Pr(>F)"])
+)
+p_bm <- panel(
+  mutate(b, y = beam_eps_30dpi),
+  bm_bars,
+  ylab = "Beam errors per step\n(30 dpi)",
+  ybreaks = seq(0, 0.2, 0.05),
+  note = bm_note
+)
+PANELS$beam <- p_bm
+```
+
+```{r ch06-5, purl=FALSE}
+p_bm
+```

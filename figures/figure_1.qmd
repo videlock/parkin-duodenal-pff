@@ -1,0 +1,23 @@
+---
+title: "Figure 1 · Brainstem, duodenal and motor outcomes"
+---
+
+Rebuild quantitative panels C–H from the tables. For A–B, supply the five archived PNGs in `images/figure_crops/` (see FIGURE_MAP.csv). Missing fields are labeled in a separate preview.
+
+```{r, results="hide"}
+source("code/setup.R")
+for (i in c(3, 4, 6)) chapter(i)
+dir.create("results/panels", showWarnings = FALSE)
+saveRDS(PANELS, "results/panels/panels.rds")
+source("code/figure_layout.R")
+```
+
+## Assembled figure
+
+With all five image crops present, the code above saves the complete manuscript figure as `results/figure_1.pdf` (6 × 9 inches).
+
+```{r, echo=FALSE, fig.width=6, fig.height=9, dpi=180}
+print(f)
+```
+
+In C–F and H, circles represent females and triangles represent males. In G, squares indicate PKO and circles indicate WT. Open symbols in F and G indicate measurements below the lowest IL-1β standard. Bars in C show medians. D–F and H show adjusted means with standard errors.

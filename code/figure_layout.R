@@ -24,7 +24,6 @@ if (length(missing)) {
 }
 
 
-# Presentation-only overrides. No data or model is recomputed.
 PANELS$dotblot <- PANELS$dotblot + labs(y = "Duodenal aggregated α-Syn\n(signal per ng/µl protein)")
 PANELS$db_il1b <- PANELS$db_il1b + labs(x = "Duodenal aggregated α-Syn\n(signal per ng/µl protein)")
 PANELS$brainstem <- PANELS$brainstem + labs(y = "pS129 inclusions per\nassessable DMV/NTS section")
@@ -39,12 +38,8 @@ for (nm in need) {
     plot.caption.position = "panel"
   )
 }
-# The captions come from the fitted models in main_analysis.R.
 row3 <- align_plots(PANELS$dmv_od, PANELS$dotblot, PANELS$il1b,
                     align = "h", axis = "tb")
-row4 <- align_plots(PANELS$db_il1b, PANELS$beam,
-                    align = "h", axis = "tb")
-
 LAB <- 9 # panel letter size, points
 TXT <- 8 # image label size, points
 DPI <- 600 # micrographs downsampled to this at final display size
@@ -61,8 +56,6 @@ BS <- list(
   pko_pff = file.path(DMV_DIR, "rep_6825-2_93_PKO_PFF_1250x350um_bar200um_wb.png")
 )
 INSET <- file.path(DMV_DIR, "inset_6835-3_93_PKO_PFF_320x172um_bar50um.png")
-# Keep the original geometry when a field is absent, including the WT PBS
-# image previously used to calculate the height of both rows.
 FIELD_ASPECT <- 438 / 1562
 INSET_ASPECT <- 430 / 800
 files <- c(unlist(BS), inset = INSET)
@@ -78,9 +71,8 @@ if (!all(available)) {
           "\nTo add images, run python3 code/recrop_representative_dmv_figshare.py ",
           "with the Figshare sections, then rerun Rscript code/figure_layout.R.")
 }
-stem <- file.path(OUT, if (all(available)) "figure1_refined" else "figure1_preview")
+stem <- file.path(OUT, if (all(available)) "figure_1" else "figure_1_preview")
 
-# Use the source IDs to identify exactly which image a reader can recover.
 descriptions <- c(
   pko_pbs = "Mouse 4691-3  /  XY05-01",
   pko_pff = "Mouse 6825-2  /  XY13-05",
@@ -178,7 +170,6 @@ f <- f + draw_plot(
 )
 band2_bot <- cur - inch(BAND2_H_IN)
 
-# These arrowheads label features in the inset only.
 if (available[["inset"]]) {
   p_closed <- at(0.723, 0.656)
   p_open <- at(0.250, 0.358)
@@ -204,29 +195,38 @@ py4 <- inch(MARGIN_IN)
 ph4 <- py3 - inch(0.28) - py4
 stopifnot(ph4 > 0)
 
-f <- f +
-  draw_plot(row3[[1]], x = px3[1], y = py3, width = pw3, height = ph3) +
-  draw_plot(row3[[2]], x = px3[2], y = py3, width = pw3, height = ph3) +
-  draw_plot(row3[[3]], x = px3[3], y = py3, width = pw3, height = ph3) +
-  draw_plot(row4[[1]], x = px4[1], y = py4, width = pw4, height = ph4) +
-  draw_plot(row4[[2]], x = px4[2], y = py4, width = pw4, height = ph4)
+upper_panels <- f
+assemble_figure <- function(panel_g) {
+  row4 <- align_plots(panel_g, PANELS$beam,
+                      align = "h", axis = "tb")
 
-lab_y <- c(py3 + ph3 - 0.003, py4 + ph4 - 0.003)
-f <- f +
-  draw_label("A", x = 0.005, y = 0.993, hjust = 0, size = LAB, fontface = "bold") +
-  draw_label("B",
-    x = 0.005, y = bx[2] + bx[4] + inch(0.10), hjust = 0,
-    size = LAB, fontface = "bold"
-  ) +
-  draw_label("C",
-    x = C_X_IN / W - 0.012, y = band2_top - inch(0.08), hjust = 0,
-    size = LAB, fontface = "bold"
-  ) +
-  draw_label("D", x = px3[1], y = lab_y[1], hjust = 0, size = LAB, fontface = "bold") +
-  draw_label("E", x = px3[2], y = lab_y[1], hjust = 0, size = LAB, fontface = "bold") +
-  draw_label("F", x = px3[3], y = lab_y[1], hjust = 0, size = LAB, fontface = "bold") +
-  draw_label("G", x = px4[1], y = lab_y[2], hjust = 0, size = LAB, fontface = "bold") +
-  draw_label("H", x = px4[2], y = lab_y[2], hjust = 0, size = LAB, fontface = "bold")
+  f <- upper_panels +
+    draw_plot(row3[[1]], x = px3[1], y = py3, width = pw3, height = ph3) +
+    draw_plot(row3[[2]], x = px3[2], y = py3, width = pw3, height = ph3) +
+    draw_plot(row3[[3]], x = px3[3], y = py3, width = pw3, height = ph3) +
+    draw_plot(row4[[1]], x = px4[1], y = py4, width = pw4, height = ph4) +
+    draw_plot(row4[[2]], x = px4[2], y = py4, width = pw4, height = ph4)
+
+  lab_y <- c(py3 + ph3 - 0.003, py4 + ph4 - 0.003)
+  f +
+    draw_label("A", x = 0.005, y = 0.993, hjust = 0, size = LAB, fontface = "bold") +
+    draw_label("B",
+      x = 0.005, y = bx[2] + bx[4] + inch(0.10), hjust = 0,
+      size = LAB, fontface = "bold"
+    ) +
+    draw_label("C",
+      x = C_X_IN / W - 0.012, y = band2_top - inch(0.08), hjust = 0,
+      size = LAB, fontface = "bold"
+    ) +
+    draw_label("D", x = px3[1], y = lab_y[1], hjust = 0, size = LAB, fontface = "bold") +
+    draw_label("E", x = px3[2], y = lab_y[1], hjust = 0, size = LAB, fontface = "bold") +
+    draw_label("F", x = px3[3], y = lab_y[1], hjust = 0, size = LAB, fontface = "bold") +
+    draw_label("G", x = px4[1], y = lab_y[2], hjust = 0, size = LAB, fontface = "bold") +
+    draw_label("H", x = px4[2], y = lab_y[2], hjust = 0, size = LAB, fontface = "bold")
+
+}
+
+f <- assemble_figure(PANELS$db_il1b)
 
 # -- Write ------------------------------------------------------------------
 ggsave(paste0(stem, ".pdf"), f, width = W, height = H, device = cairo_pdf)
@@ -257,9 +257,6 @@ for (nm in names(blocks)) {
 }
 
 # -- Edge check -------------------------------------------------------------
-# The device clips at the page boundary silently, so a caption that outgrows
-# its panel loses characters rather than erroring. Anything reaching the
-# outermost 3 px of the 300 dpi PNG is clipped already or about to be.
 pg <- png::readPNG(paste0(stem, ".png"))
 nr <- dim(pg)[1]
 nc <- dim(pg)[2]

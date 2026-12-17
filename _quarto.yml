@@ -1,0 +1,22 @@
+project:
+  type: default
+  execute-dir: project
+  output-dir: docs
+  render:
+    - index.qmd
+    - analysis_reports.qmd
+    - analysis/*.qmd
+    - figures/*.qmd
+    - supplement/*.qmd
+format:
+  html:
+    embed-resources: true
+    toc: true
+    code-fold: show
+    code-tools: true
+    code-overflow: wrap
+    theme: default
+execute:
+  message: false
+  error: false
+  cache: false

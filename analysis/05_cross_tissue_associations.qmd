@@ -1,0 +1,215 @@
+---
+title: "Cross-tissue associations · Table S3"
+---
+
+We compared duodenal aggregates and IL-1β with brainstem inclusion rate and DMV optical density. Each mouse contributes one observation. Zero inclusion counts remain in the analysis.
+
+## Measurements and analysis sample
+
+```{r cross-setup, purl=FALSE}
+source("code/setup.R")
+out <- "results/cross_tissue_output"
+```
+
+```{r paired-data}
+cross_tissue_data <- inputs$master |>
+  mutate(bs_rate_exact = bs_marks / bs_exposure) |>
+  dplyr::select(
+    mID, GT, Tx, Sex, db_per_ng_ul, il1b_pg_mg_used,
+    bs_rate_exact, dmv_od_bg_corr, il1b_censored
+  )
+
+pff_mice <- cross_tissue_data |>
+  filter(Tx == "PFF") |>
+  drop_na()
+
+stopifnot(nrow(pff_mice) == 18)
+```
+
+## Associations among PFF-treated mice
+
+The four comparisons use the same `r nrow(pff_mice)` mice. Each test ranks the observed values within this group. P values use the asymptotic approximation and are unadjusted here.
+
+### IL-1β and DMV optical density
+
+```{r cytokine-density}
+with(pff_mice, cor.test(
+  il1b_pg_mg_used, dmv_od_bg_corr, method = "spearman", exact = FALSE
+))
+```
+
+### Adjustment for genotype and sex
+
+We ranked both measurements, regressed each set of ranks on genotype and sex, and correlated the residuals.
+
+```{r partial-correlation}
+cytokine_ranks <- lm(rank(il1b_pg_mg_used) ~ GT + Sex, data = pff_mice)
+density_ranks <- lm(rank(dmv_od_bg_corr) ~ GT + Sex, data = pff_mice)
+
+partial_rho <- cor(residuals(cytokine_ranks), residuals(density_ranks))
+partial_rho
+```
+
+The test uses the residual degrees of freedom from the rank regression minus one for the association.
+
+```{r partial-test}
+partial_df <- df.residual(cytokine_ranks) - 1
+partial_t <- partial_rho * sqrt(partial_df / (1 - partial_rho^2))
+partial_p <- 2 * pt(-abs(partial_t), df = partial_df)
+
+tibble(rho = partial_rho, df = partial_df, P = partial_p) |>
+  knitr::kable(digits = 4, row.names = FALSE)
+```
+
+### IL-1β and inclusion rate
+
+```{r cytokine-inclusions}
+with(pff_mice, cor.test(
+  il1b_pg_mg_used, bs_rate_exact, method = "spearman", exact = FALSE
+))
+```
+
+### Aggregated α-synuclein and inclusion rate
+
+```{r aggregates-inclusions}
+with(pff_mice, cor.test(
+  db_per_ng_ul, bs_rate_exact, method = "spearman", exact = FALSE
+))
+```
+
+### Aggregated α-synuclein and DMV optical density
+
+```{r aggregates-density}
+with(pff_mice, cor.test(
+  db_per_ng_ul, dmv_od_bg_corr, method = "spearman", exact = FALSE
+))
+```
+
+## Full cohort and treatment groups
+
+For Table S3, we repeated the four comparisons in each sample. In the adjusted full-cohort analysis, we regressed both sets of ranks on genotype–treatment group and sex and correlated the residuals. We applied the Benjamini–Hochberg adjustment separately to each set of four P values.
+
+```{r cross-comparisons}
+source("code/cross_tissue_tables.R")
+res <- cross_tissue_results(cross_tissue_data)
+rank_table(res[res$analysis %in% main_samples, ])
+```
+
+## Genotype subsets and exclusions
+
+We also examined genotype subsets, the influence of the high dot-blot signal in mouse 4723-2 and the exclusion of IL-1β measurements below the lowest standard concentration. The last two comparisons report nominal P values only.
+
+```{r cross-subsets, purl=FALSE}
+rank_table(res[!res$analysis %in% main_samples, ])
+```
+
+## Individual observations
+
+Each panel shows the full paired sample. Blue indicates PBS and red indicates PFF. Circles represent WT mice and squares represent PKO mice. Open symbols identify IL-1β measurements below the lowest standard concentration. Only the duodenal axes are logarithmic.
+
+```{r cross-plot-function}
+association_plot <- function(gut_measure, brain_measure, x_label) {
+  is_density <- brain_measure == "dmv_od_bg_corr"
+  y_label <- if (is_density) {
+    "DMV optical density (×1,000)"
+  } else {
+    "Inclusions per assessable section"
+  }
+
+  points <- cross_tissue_data |>
+    transmute(
+      Tx, GT,
+      x = .data[[gut_measure]],
+      y = .data[[brain_measure]] * if (is_density) 1000 else 1,
+      open = gut_measure == "il1b_pg_mg_used" & il1b_censored
+    ) |>
+    drop_na(x, y)
+
+  estimate <- res |>
+    filter(
+      analysis == "All mice",
+      gut == gut_measure,
+      brain == brain_measure
+    )
+  stopifnot(nrow(estimate) == 1, nrow(points) == estimate$n)
+
+  ggplot(points, aes(x, y, colour = Tx, shape = interaction(GT, open))) +
+    geom_point(size = 2.4, alpha = 0.85) +
+    scale_x_log10() +
+    scale_colour_manual(values = TX_COL) +
+    scale_shape_manual(values = c(
+      WT.FALSE = 16, PKO.FALSE = 15, WT.TRUE = 1, PKO.TRUE = 0
+    )) +
+    labs(
+      x = x_label, y = y_label,
+      title = sprintf(
+        "n = %d   ·   Spearman ρ = %.2f   ·   %s",
+        estimate$n, estimate$rho, fmt_p(estimate$p)
+      )
+    ) +
+    theme_classic(base_size = 11) +
+    theme(plot.title = element_text(size = 11)) +
+    treatment_legend()
+}
+```
+
+### Construct the four panels
+
+```{r cross-panels}
+aggregate_label <- "Aggregated α-Syn (signal per ng/µL protein)"
+cytokine_label <- "IL-1β (pg/mg protein)"
+
+aggregate_inclusions <- association_plot(
+  "db_per_ng_ul", "bs_rate_exact", aggregate_label
+)
+cytokine_inclusions <- association_plot(
+  "il1b_pg_mg_used", "bs_rate_exact", cytokine_label
+)
+aggregate_density <- association_plot(
+  "db_per_ng_ul", "dmv_od_bg_corr", aggregate_label
+)
+cytokine_density <- association_plot(
+  "il1b_pg_mg_used", "dmv_od_bg_corr", cytokine_label
+)
+```
+
+### Assemble the figure
+
+```{r cross-assembly, fig.width=10, fig.height=8}
+panels <- plot_grid(
+  aggregate_inclusions, cytokine_inclusions,
+  aggregate_density, cytokine_density,
+  ncol = 2, align = "hv", axis = "tblr"
+)
+key <- ggdraw() +
+  draw_label(
+    paste(
+      "Circles = WT    Squares = PKO   ",
+      "Open symbols = IL-1β below lowest standard"
+    ),
+    size = 10
+  )
+cross_tissue_figure <- plot_grid(panels, key, ncol = 1, rel_heights = c(20, 1))
+cross_tissue_figure
+```
+
+## Export data and estimates
+
+```{r cross-export}
+dir.create(out, recursive = TRUE, showWarnings = FALSE)
+write_csv(cross_tissue_data, file.path(out, "cross_tissue_analysis_data.csv"))
+write_csv(res, file.path(out, "cross_tissue_results.csv"))
+```
+
+## Save the figure
+
+```{r cross-save}
+ggsave(
+  file.path(out, "cross_tissue_scatterplots.pdf"),
+  cross_tissue_figure, width = 10, height = 8, device = cairo_pdf
+)
+ggsave(
+  file.path(out, "cross_tissue_scatterplots.png"),
+  cross_tissue_figure, width = 10, height = 8, dpi = 180, bg = "white"
+)
+```

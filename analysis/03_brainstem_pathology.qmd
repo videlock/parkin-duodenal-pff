@@ -1,0 +1,529 @@
+---
+title: "Brainstem pathology · Figure 1C–D"
+---
+
+We assessed brainstem pathology in two ways. Panel C counts pS129 inclusions per assessable section equivalent. Panel D summarizes staining intensity in the dorsal motor nucleus of the vagus (DMV). Both measures use the same tissue.
+
+## Read and verify the source tables
+
+```{r ch03-1, purl=FALSE, results="hide"}
+source("code/setup.R")
+```
+
+## Inclusion rates
+
+We modeled counts with a negative binomial distribution. The log offset accounts for differences in assessable tissue. The full model allows the PFF/PBS rate ratio to differ by genotype. The additive model estimates one common rate ratio.
+
+```{r ch03-2}
+m_bs <- glm.nb(bs_marks ~ Tx * GT + Sex + offset(log(bs_exposure)), data = bs)
+m_bs0 <- glm.nb(bs_marks ~ Tx + GT + Sex + offset(log(bs_exposure)), data = bs)
+summary(m_bs)$coefficients
+```
+
+### Treatment contrasts within genotype
+
+Both contrasts use the full model and share its dispersion estimate (θ = `r round(m_bs$theta, 2)`). Estimated marginal means are expressed as inclusions per assessable section equivalent. The intervals and P values below are unadjusted for multiplicity.
+
+```{r rate-contrasts}
+ct_bs <- summary(
+  contrast(emmeans(m_bs, ~ Tx | GT, offset = 0), "revpairwise", by = "GT"),
+  type = "response",
+  adjust = "none",  # one PFF/PBS contrast per genotype, no multiplicity correction
+  infer = c(TRUE, TRUE)
+) |>
+  as.data.frame()
+ct_bs |>
+  dplyr::select(GT, ratio, asymp.LCL, asymp.UCL, p.value) |>
+  knitr::kable(row.names = FALSE, digits = c(0, 2, 2, 2, 4),
+    col.names = c("Genotype", "PFF/PBS", "95% lower", "95% upper", "P"))
+```
+
+### Mice with at least one inclusion
+
+This descriptive comparison counts each mouse once, regardless of how many inclusions it had. We used Fisher’s exact test because some expected cell counts were small.
+
+```{r inclusion-presence}
+bs$pos <- bs$bs_marks > 0
+samples <- list(PKO = filter(bs, GT == "PKO"), WT = filter(bs, GT == "WT"), All = bs)
+imap_dfr(samples, function(z, group) {
+  positive <- function(tx) {
+    observed <- z$pos[z$Tx == tx]
+    paste(sum(observed), length(observed), sep = "/")
+  }
+  tibble(Group = group, PBS = positive("PBS"), PFF = positive("PFF"),
+         P = fisher.test(table(z$Tx, z$pos))$p.value)
+}) |> knitr::kable(row.names = FALSE, digits = 4)
+```
+
+## Treatment and genotype
+
+Compare nested models by likelihood ratio. The profile interval describes uncertainty in the ratio of the two treatment rate ratios.
+
+```{r ch03-3}
+rr <- exp(c(coef(m_bs0)["TxPFF"], confint.default(m_bs0)["TxPFF", ]))
+gt <- exp(c(coef(m_bs0)["GTPKO"], confint.default(m_bs0)["GTPKO", ]))
+p_i <- anova(m_bs0, m_bs)$`Pr(Chi)`[2]
+rrr <- exp(c(
+  coef(m_bs)["TxPFF:GTPKO"],
+  suppressMessages(confint(m_bs))["TxPFF:GTPKO", ]
+))
+anova(m_bs0, m_bs)
+```
+
+The pooled PFF/PBS rate ratio was **`r round(rr[1], 2)`** (95% CI `r round(rr[2], 2)` to `r round(rr[3], 2)`). The pooled PKO/WT rate ratio was `r round(gt[1], 2)` (95% CI `r round(gt[2], 2)` to `r round(gt[3], 2)`).
+
+The PFF/PBS rate ratio in PKO mice was `r round(rrr[1], 2)` times the corresponding ratio in WT mice (profile 95% CI `r round(rrr[2], 2)` to `r round(rrr[3], 2)`, `r fmt_p(p_i)`).
+
+## PKO sensitivity analysis
+
+Refit within PKO mice and inspect the sensitivity of the estimate to individual mice.
+
+```{r ch03-4}
+pko <- filter(bs, GT == "PKO")
+m_pko <- glm.nb(bs_marks ~ Tx + Sex + offset(log(bs_exposure)), data = pko)
+rr_p <- exp(c(coef(m_pko)["TxPFF"], confint.default(m_pko)["TxPFF", ]))
+summary(m_pko)$coefficients
+```
+
+Among `r nrow(pko)` PKO mice, the separately fitted rate ratio was `r round(rr_p[1], 2)` (95% CI `r round(rr_p[2], 2)` to `r round(rr_p[3], 2)`). The primary contrast uses the full cohort.
+
+### Leave one PKO mouse out at a time
+
+```{r part3-1}
+loo <- map_dfr(pko$mID, function(id) {
+  f <- try(
+    glm.nb(
+      bs_marks ~ Tx + Sex + offset(log(bs_exposure)),
+      data = filter(pko, mID != id)
+    ),
+    silent = TRUE
+  )
+  if (inherits(f, "try-error")) {
+    return(tibble(mID = id, rr = NA_real_, p = NA_real_))
+  }
+  tibble(
+    mID = id,
+    rr = exp(coef(f)["TxPFF"]),
+    p = summary(f)$coefficients["TxPFF", 4]
+  )
+})
+knitr::kable(arrange(loo, rr), row.names = FALSE, digits = c(0, 2, 4),
+             col.names = c("Mouse omitted", "PFF/PBS", "P"))
+```
+
+Across `r sum(is.finite(loo$rr))` successful fits, the estimated rate ratio ranged from `r round(min(loo$rr, na.rm = TRUE), 2)` to `r round(max(loo$rr, na.rm = TRUE), 2)`.
+
+## Regional counts and coverage
+
+Sum marks within regions. Reconstruct each section’s contribution from the available DMV and NTS coverage records.
+
+```{r ch03-5}
+reg <- read_csv(dpath("brainstem_region_counts.csv"), show_col_types = FALSE)
+stopifnot(sum(reg$n_marks) == sum(bs$bs_marks))
+reg_sum <- reg |>
+  group_by(region) |>
+  summarise(
+    animals = n_distinct(mID),
+    sections = sum(sections),
+    exposure = sum(exposure),
+    marks = sum(n_marks),
+    rate = sum(n_marks) / sum(exposure),
+    .groups = "drop"
+  ) |>
+  mutate(pct_of_marks = 100 * marks / sum(marks))
+PCT_DMV <- reg_sum$pct_of_marks[reg_sum$region == "DMV"]
+rp <- reg |>
+  filter(GT == "PKO", Tx == "PFF") |>
+  group_by(region) |>
+  summarise(marks = sum(n_marks), .groups = "drop")
+knitr::kable(reg_sum, row.names = FALSE, digits = 2, col.names = c("Region", "Mice", "Sections",
+  "Section equivalents", "Inclusions", "Rate", "Share (%)"))
+```
+
+The DMV accounted for `r round(PCT_DMV)`% of all inclusions and `r round(100 * rp$marks[rp$region == "DMV"] / sum(rp$marks))`% of inclusions in PFF-treated PKO mice.
+
+### Reconstruct counts from section records
+
+We retained reviewed sections without an exclusion flag. Within the DMV and nucleus of the solitary tract (NTS), we counted high- and medium-confidence compact and Lewy body-like inclusions.
+
+```{r part3-2}
+info <- fromJSON(dpath("EXPORT_INFO.json"))
+ch <- cols(.default = col_character())
+secs <- read_csv(
+  dpath("brainstem_analysis_sections.csv"),
+  col_types = ch,
+  show_col_types = FALSE
+) |>
+  filter(refined == "1", is.na(excluded) | excluded != "1")
+cov <- read_csv(
+  dpath("brainstem_analysis_coverage.csv"),
+  col_types = ch,
+  show_col_types = FALSE
+) |>
+  semi_join(secs, by = c("mouse", "section_id")) |>
+  mutate(
+    exposure = as.numeric(exposure),
+    usable = coverage_assessed == "1" & !is.na(exposure) & exposure > 0
+  )
+marks <- read_csv(
+  dpath("brainstem_analysis_data.csv"),
+  col_types = ch,
+  show_col_types = FALSE
+)
+REG <- c("DMV", "NTS")
+TYPES <- c("lewy_body", "compact")
+CONF <- c("high", "medium")
+stopifnot(nrow(secs) == info$counts$sections, nrow(secs) == 145)
+```
+
+All `r nrow(secs)` exported sections had undergone review and met the section-level inclusion criteria. Regional coverage determined the number of assessable section equivalents.
+
+### Check exposure and counts by mouse
+
+A section containing both regions contributes once. We average the available regional coverage fractions within a section, then sum those fractions across sections for each mouse. Mice with assessable tissue and no marks contribute zero counts.
+
+```{r section-exposure}
+sec_exp <- cov |>
+  filter(usable, region %in% REG) |>
+  group_by(mouse, section_id) |>
+  summarise(
+    exp = mean(exposure),
+    n_reg = n(),
+    min_cov = min(exposure),
+    .groups = "drop"
+  ) |>
+  left_join(
+    dplyr::select(secs, mouse, section_id, plate, batch, dab_mean),
+    by = c("mouse", "section_id")
+  )
+
+burden <- function(keep_sections) {
+  num <- marks |>
+    filter(type %in% TYPES, confidence %in% CONF, region %in% REG) |>
+    semi_join(keep_sections, by = c("mouse", "section_id")) |>
+    count(mouse, name = "n_marks")
+  keep_sections |>
+    group_by(mouse) |>
+    summarise(n_sections = n(), exposure = sum(exp), .groups = "drop") |>
+    left_join(num, by = "mouse") |>
+    mutate(n_marks = replace_na(n_marks, 0L)) |>
+    inner_join(
+      dplyr::select(m, mID, GT, Tx, Sex),
+      by = c("mouse" = "mID")
+    ) |>
+    filter(exposure > 0)
+}
+
+prim <- burden(sec_exp)
+agree <- inner_join(
+  dplyr::select(prim, mouse, n_marks, exposure),
+  dplyr::select(bs, mouse = mID, bs_marks, bs_exposure),
+  by = "mouse"
+)
+stopifnot(
+  nrow(agree) == nrow(bs),
+  all(agree$n_marks == agree$bs_marks),
+  max(abs(agree$exposure - agree$bs_exposure)) < 1e-9
+)
+```
+
+The reconstructed counts and exposure matched the master table for all `r nrow(agree)` assessable mice, with `r sum(agree$n_marks)` inclusions in total.
+
+## Intact tissue and staining batches
+
+For each subset, we refitted the pooled and genotype-specific models. We report pooled estimates only for converged fits.
+
+```{r subset-models}
+fit_sub <- function(d, label) {
+  stopifnot(all(table(d$GT, d$Tx) > 0))
+  f1 <- glm.nb(n_marks ~ Tx * GT + Sex + offset(log(exposure)), data = d)
+  f0 <- glm.nb(n_marks ~ Tx + GT + Sex + offset(log(exposure)), data = d)
+  converged <- is.null(f0$th.warn) && isTRUE(f0$converged)
+  if (!converged) warning("Caution: the subset additive fit did not converge for ", label)
+  r <- exp(c(coef(f0)["TxPFF"], confint.default(f0)["TxPFF", ]))
+  e <- summary(contrast(emmeans(f1, ~ Tx | GT, offset = 0), "revpairwise",
+                        by = "GT"), type = "response") |> as.data.frame()
+  totals <- xtabs(n_marks ~ GT + Tx, d)
+  empty <- apply(totals, 1, function(counts) any(counts == 0))
+  e$ratio[empty[as.character(e$GT)] | !is.finite(e$ratio)] <- NA_real_
+  e$p.value[is.na(e$ratio)] <- NA_real_
+  list(label = label, n = nrow(d), marks = sum(d$n_marks), cells = table(d$GT, d$Tx),
+       ratio = if (converged) r else rep(NA_real_, 3),
+       p = if (converged) coef(summary(f0))["TxPFF", 4] else NA_real_,
+       interaction = if (converged) anova(f0, f1)$`Pr(Chi)`[2] else NA_real_,
+       contrasts = e)
+}
+```
+
+### Compare section restrictions
+
+The intact analysis requires one full section equivalent. The stricter analysis also requires complete coverage of both regions.
+
+```{r section-fits}
+primary <- fit_sub(prim, "All sections")
+intact <- fit_sub(burden(filter(sec_exp, abs(exp - 1) < 1e-9)), "Intact")
+strict <- fit_sub(burden(filter(sec_exp, n_reg == 2, abs(min_cov - 1) < 1e-9)),
+                  "Both regions complete")
+```
+
+The intact restriction retained `r round(100 * mean(abs(sec_exp$exp - 1) < 1e-9))`% of sections and `r round(100 * sum(sec_exp$exp[abs(sec_exp$exp - 1) < 1e-9]) / sum(sec_exp$exp))`% of total exposure.
+
+### Compare staining batches
+
+We ordered batches by mean section staining intensity, with the darker batch first.
+
+```{r part3-4}
+dab <- sec_exp |>
+  mutate(dab = as.numeric(dab_mean)) |>
+  group_by(batch) |>
+  summarise(sections = n(), dab_mean = mean(dab, na.rm = TRUE), .groups = "drop") |>
+  arrange(desc(dab_mean))
+batches <- map(dab$batch, function(id) {
+  fit_sub(burden(filter(sec_exp, batch == id)), paste("Batch", id))
+})
+darker <- batches[[1]]
+knitr::kable(dab, row.names = FALSE, digits = 3, col.names = c("Batch", "Sections", "Mean DAB intensity"))
+```
+
+### Sensitivity estimates
+
+In the lighter staining batch, no PBS-treated PKO mouse had inclusions, so we could not estimate the PKO PFF/PBS rate ratio. The pooled model for that batch reached its iteration limit. We omit both estimates.
+
+```{r subset-table}
+fits <- c(list(primary, intact, strict), batches)
+map_dfr(fits, function(x) {
+  tibble(Subset = x$label, Mice = x$n, Inclusions = x$marks,
+         Ratio = x$ratio[1], Lower = x$ratio[2], Upper = x$ratio[3],
+         P = x$p, Interaction = x$interaction)
+}) |>
+  knitr::kable(row.names = FALSE, digits = c(0, 0, 0, 2, 2, 2, 4, 3))
+```
+
+The genotype-specific ratios below use the full model within each subset. The two count columns give the number of mice per treatment.
+
+```{r subset-contrasts}
+map_dfr(fits, function(x) {
+  e <- x$contrasts
+  tibble(Subset = x$label, Genotype = e$GT,
+         PBS = x$cells[as.character(e$GT), "PBS"],
+         PFF = x$cells[as.character(e$GT), "PFF"], Ratio = e$ratio, P = e$p.value)
+}) |> knitr::kable(row.names = FALSE, digits = c(0, 0, 0, 0, 2, 4))
+```
+
+## Figure 1C
+
+Bars show medians. The estimates in the caption come from the negative binomial models.
+
+```{r ch03-7}
+bs_bars <- bs |>
+  group_by(GT, Tx) |>
+  summarise(mid = median(bs_rate_exact), .groups = "drop")
+pko_r <- ct_bs[ct_bs$GT == "PKO", ]
+bs_note <- sprintf(
+  "PKO %.1f× (%.1f-%.1f), %s\npooled %.1f× (%.1f-%.1f)\ninteraction %s",
+  pko_r$ratio,
+  pko_r$asymp.LCL,
+  pko_r$asymp.UCL,
+  fmt_p(pko_r$p.value),
+  rr[1],
+  rr[2],
+  rr[3],
+  fmt_p(p_i)
+)
+p_bs <- panel(
+  mutate(bs, y = bs_rate_exact),
+  bs_bars,
+  ylab = "pS129 inclusions per\nexposed DMV/NTS section",
+  ybreaks = seq(0, 6, 2),
+  note = bs_note
+)
+PANELS$brainstem <- p_bs
+```
+
+```{r ch03-8, purl=FALSE}
+p_bs
+```
+
+## Optical density and Figure 1D
+
+The import checks the area-weighted mean of 259 DMV outlines against the archived mouse values. Multiply by 1,000 for display.
+
+```{r ch03-9}
+od <- as_tibble(inputs$od) |>
+  mutate(
+    GT = factor(GT, GT_LEV),
+    Tx = factor(Tx, TX_LEV),
+    Sex = factor(Sex),
+    y = 1000 * od_bg_corr
+  )
+check_mice(od, "mID", "dmv_od")
+m_od <- lm(y ~ Tx * GT + Sex, od)
+m_od0 <- lm(y ~ Tx + GT + Sex, od)
+ci_od <- confint(m_od0)["TxPFF", ]
+summary(m_od0)$coefficients
+Anova(m_od, type = 2)
+```
+
+Across `r nrow(od)` mice, the additive model estimated a PFF−PBS difference of **`r round(coef(m_od0)["TxPFF"], 2)`** in the displayed units (95% CI `r round(ci_od[1], 2)` to `r round(ci_od[2], 2)`, `r fmt_p(coef(summary(m_od0))["TxPFF", 4])`). The Type II tests above use the model with the interaction.
+
+### Within-genotype optical density contrasts
+
+```{r part3-5}
+ct_od <- summary(
+  contrast(emmeans(m_od, ~ Tx | GT), "revpairwise"),
+  infer = TRUE,
+  adjust = "sidak",
+  by = NULL
+)
+contrast_table(ct_od)
+```
+
+The intervals and P values use Šidák adjustment for two comparisons. As diagnostics, we examined residual normality and compared the unadjusted treatment groups by rank.
+
+```{r density-diagnostics}
+shapiro.test(residuals(m_od))
+wilcox.test(y ~ Tx, od, exact = FALSE)
+```
+
+### How the choice of background affects OD
+
+Figure 1D measures relative staining intensity. We subtracted the median OD of tissue pixels in a 100 µm ring from the mean OD within each outline, then weighted the outlines by area within each mouse. A darker surrounding structure can yield a negative difference. The alternatives below address different aspects of staining.
+
+- **Pale background** uses the mean of the lower half of eligible ring-sector medians, up to four of eight sectors.
+- **Within-outline excess** subtracts the median OD inside the outline from its mean. It measures the influence of dark pixels within the region.
+- **Positive area** measures the fraction of pixels more than 0.20 OD units above the ring median. We report it in percentage points.
+
+The integrated signal already includes outline area. Weighting it by area again would give large outlines extra influence. We retain the archived values for provenance and omit that comparison.
+
+```{r od-measures}
+outlines <- inputs$outlines
+stopifnot(
+  all(outlines$ring_um == 100),
+  all(abs(outlines$od_mean - outlines$od_bg - outlines$od_bg_corr) < 0.00002),
+  all(abs(outlines$od_mean - outlines$od_median - outlines$od_excess_med) < 0.00002)
+)
+
+outline_summary <- outlines |>
+  group_by(mouse) |>
+  summarise(
+    excess = weighted.mean(od_excess_med, area_mm2),
+    darker_share = weighted.mean(batch == dab$batch[1], area_mm2),
+    tissue_share = weighted.mean(tissue_frac, area_mm2),
+    .groups = "drop"
+  )
+
+density_data <- od |>
+  left_join(outline_summary, by = c("mID" = "mouse")) |>
+  mutate(
+    ring = 1000 * od_bg_corr,
+    pale = 1000 * od_bg_lo_corr,
+    excess = 1000 * excess,
+    positive = 100 * pos_frac_20
+  )
+stopifnot(nrow(density_data) == nrow(od), !anyNA(density_data$excess))
+```
+
+The ring-corrected mean was negative in `r sum(od$od_bg_corr < 0)` mice. In `r sum(od$pos_frac_20 == 0)` mice no pixels exceeded the positivity threshold. The positive-area model is exploratory because many values are zero.
+
+### Staining batch and tissue coverage
+
+The image analysis counts pixels with OD ≥ 0.03 as tissue. It applies that mask to the background ring but includes all unmasked pixels inside each outline. The fraction above the cutoff can vary with staining intensity as well as tissue coverage. The following summaries describe outlines, including multiple outlines from the same mouse.
+
+```{r batch-description}
+outlines |>
+  group_by(batch) |>
+  summarise(
+    mice = n_distinct(mouse),
+    outlines = n(),
+    raw = mean(od_mean),
+    corrected = mean(od_bg_corr),
+    tissue = 100 * mean(tissue_frac),
+    .groups = "drop"
+  ) |>
+  knitr::kable(
+    row.names = FALSE, digits = c(0, 0, 0, 4, 4, 1),
+    col.names = c("Batch", "Mice", "Outlines", "Mean OD", "Mean corrected OD",
+                  "Mean tissue (%)")
+  )
+```
+
+For `r sum(with(density_data, darker_share > 0 & darker_share < 1))` mice, the two batches both contributed outlines. We used the proportion of each mouse’s outlined area from the darker batch to examine batch dependence. A second exploratory model also adjusts for tissue fraction. Since the tissue cutoff depends on OD, these adjustments cannot isolate a biological effect.
+
+```{r od-models}
+density_models <- list(
+  "Ring median" = lm(ring ~ Tx + GT + Sex, density_data),
+  "Pale background" = lm(pale ~ Tx + GT + Sex, density_data),
+  "Within-outline excess" = lm(excess ~ Tx + GT + Sex, density_data),
+  "Positive area (%)" = lm(positive ~ Tx + GT + Sex, density_data),
+  "Ring + batch share" = lm(ring ~ Tx + GT + Sex + darker_share, density_data),
+  "Ring + batch and tissue shares" = lm(
+    ring ~ Tx + GT + Sex + darker_share + tissue_share, density_data
+  )
+)
+```
+
+We compare pooled PFF−PBS differences using the same adjustment for sex and genotype as in the primary pooled model. OD differences are multiplied by 1,000. The last column tests the interaction in a separate model that adds treatment by genotype. All P values are nominal.
+
+```{r od-results}
+density_results <- imap_dfr(density_models, function(fit, measure) {
+  limits <- confint(fit)["TxPFF", ]
+  interaction_fit <- update(fit, . ~ . + Tx:GT)
+  tibble(
+    Measure = measure,
+    Difference = coef(fit)["TxPFF"],
+    Lower = limits[1],
+    Upper = limits[2],
+    P = coef(summary(fit))["TxPFF", 4],
+    Interaction = anova(fit, interaction_fit)$`Pr(>F)`[2]
+  )
+})
+write_csv(density_results, "results/od_comparisons.csv")
+knitr::kable(density_results, row.names = FALSE, digits = 3)
+```
+
+
+### Optical density and inclusion rate
+
+These correlations compare two measurements made on the same sections. The PFF and PKO subsets overlap.
+
+```{r density-ranks}
+j <- inner_join(
+  dplyr::select(bs, mID, Tx, GT, rate = bs_rate_exact),
+  dplyr::select(od, mID, y),
+  by = "mID"
+)
+samples <- list(All = j, PFF = filter(j, Tx == "PFF"), PKO = filter(j, GT == "PKO"))
+imap_dfr(samples, function(z, label) {
+  test <- suppressWarnings(cor.test(z$rate, z$y, method = "spearman"))
+  tibble(Sample = label, Mice = nrow(z), ρ = test$estimate,
+         P = format.pval(test$p.value, digits = 3, eps = 0.0001))
+}) |> knitr::kable(row.names = FALSE, digits = 4)
+```
+
+### Draw panel D
+
+```{r part3-7}
+od_bars <- as.data.frame(emmeans(m_od, ~ Tx | GT)) |>
+  transmute(GT, Tx, mid = emmean, lo = emmean - SE, hi = emmean + SE)
+od_note <- sprintf(
+  "pooled %+.1f (%.1f–%.1f)\n%s\ninteraction %s",
+  coef(m_od0)["TxPFF"],
+  ci_od[1],
+  ci_od[2],
+  fmt_p(summary(m_od0)$coefficients["TxPFF", 4]),
+  fmt_p(Anova(m_od, type = 2)["Tx:GT", "Pr(>F)"])
+)
+p_od <- panel(
+  od,
+  od_bars,
+  zero = FALSE,
+  ylab = "DMV pS129 optical density\n(×10⁻³ above background)",
+  ybreaks = seq(0, 30, 10),
+  note = od_note
+)
+PANELS$dmv_od <- p_od
+```
+
+```{r ch03-10, purl=FALSE}
+p_od
+```

@@ -1,0 +1,2 @@
+# Review the Quarto sources instead of embedded HTML resources in Git diffs.
+docs/**/*.html -diff linguist-generated=true

@@ -1,0 +1,88 @@
+---
+title: "Body weight, pellet output and fecal water"
+---
+
+We followed body weight from injection through day 30 and measured gastrointestinal outcomes at two follow-up visits. Each mouse contributes one observation per outcome at each visit. Figure S1 shows the observed values.
+
+## Read and verify the source tables
+
+```{r ch02-1, purl=FALSE, results="hide"}
+source("code/setup.R")
+```
+
+## Weight trajectory
+
+The source table `weights.csv` contains repeated weights in grams. For each mouse, we calculated the percentage change from its own day 0 weight before averaging by group.
+
+```{r ch02-2}
+bw <- as_tibble(weight_inputs(ROOT)) |>
+  mutate(GT = factor(GT, GT_LEV), Tx = factor(Tx, TX_LEV), Sex = factor(Sex))
+check_mice(bw, "mID", "body weight")
+bw |>
+  group_by(GT, Tx) |>
+  summarise(n = n(), baseline = mean(bw_0), final = mean(bw_30),
+            change = mean(bw_pct_change_30dpi), .groups = "drop") |>
+  knitr::kable(row.names = FALSE, digits = 2, col.names = c("Genotype", "Injection", "Mice",
+    "Day 0 (g)", "Day 30 (g)", "Mean change (%)"))
+```
+
+### Change at day 30
+
+The interaction tests whether the treatment contrast varies by genotype. For the overall PFF−PBS contrast, we give WT and PKO equal weight despite their different sample sizes.
+
+```{r weight-model}
+m_bw <- lm(bw_pct_change_30dpi ~ Tx * GT + Sex, bw)
+Anova(m_bw, type = 2)
+ct_bw <- summary(contrast(emmeans(m_bw, ~ Tx), "revpairwise"), infer = TRUE)
+ct_bw
+```
+
+The estimated difference in weight change was **`r round(ct_bw$estimate, 1)` percentage points** (95% CI `r round(ct_bw$lower.CL, 1)` to `r round(ct_bw$upper.CL, 1)`, `r fmt_p(ct_bw$p.value)`).
+
+## Pellet output and fecal water
+
+The 60-minute count in `pellets.txt` measures pellet output. Water content is the percentage of wet mass lost on drying, calculated as 100 × (wet mass − dry mass) / wet mass. The import checks both measures against the mouse-level table.
+
+We adjusted pellet counts for the day 0 count. No PKO mouse given PBS had a day 0 water measurement. Omitting that covariate for water content retains all four groups at each visit.
+
+```{r gi-models}
+gi_models <- list(
+  pellets14 = lm(pellets_14dpi ~ pellets_0dpi + Tx * GT + Sex, m),
+  pellets30 = lm(pellets_30dpi ~ pellets_0dpi + Tx * GT + Sex, m),
+  water14 = lm(fecal_moist_14dpi ~ Tx * GT + Sex, m),
+  water30 = lm(fecal_moist_30dpi ~ Tx * GT + Sex, m)
+)
+```
+
+### Treatment, genotype and sex
+
+Each row reports Type II P values from one visit. The interaction column tests whether the PFF−PBS difference varies by genotype.
+
+```{r gi-tests}
+gi_tests <- do.call(rbind, lapply(names(gi_models), function(name) {
+  fit <- gi_models[[name]]
+  a <- car::Anova(fit, type = 2)
+  data.frame(outcome = name, n = nobs(fit), treatment = a["Tx", "Pr(>F)"],
+             genotype = a["GT", "Pr(>F)"], interaction = a["Tx:GT", "Pr(>F)"],
+             sex = a["Sex", "Pr(>F)"])
+}))
+stopifnot(all(gi_tests$n == c(34, 37, 33, 37)))
+write.csv(gi_tests, "results/gastrointestinal.csv", row.names = FALSE)
+gi_tests |>
+  mutate(outcome = c("Pellets, day 14", "Pellets, day 30",
+                     "Water, day 14", "Water, day 30"),
+         across(treatment:sex, ~ format.pval(.x, digits = 3, eps = 0.001))) |>
+  knitr::kable(row.names = FALSE, col.names = c("Outcome", "Mice", "Treatment", "Genotype",
+                             "Treatment × genotype", "Sex"))
+```
+
+Table S1 gives the adjusted male–female differences and confidence intervals. The two visits include many of the same mice.
+
+### Within-mouse consistency of pellet counts
+
+```{r pellet-ranks}
+pellet_rho <- suppressWarnings(cor(m$pellets_0dpi, m$pellets_30dpi,
+                                   method = "spearman", use = "complete.obs"))
+```
+
+The rank correlation between day 0 and day 30 pellet counts was weak (Spearman’s ρ = `r round(pellet_rho, 2)`).

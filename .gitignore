@@ -12,3 +12,6 @@ __pycache__/
 /source_data/
 /pko_dot_blot_rep3/
 /Rplots.pdf
+/.quarto/
+
+**/*.quarto_ipynb

@@ -1,5 +1,5 @@
 DUODENAL α-SYNUCLEIN SEEDING IN PARKIN-NULL AND WILDTYPE MICE
-Reproducing the analyses and Figure 1
+Reproducing the analyses, Figure 1 and supplementary material
 
 QUICK START
 
@@ -19,21 +19,39 @@ QUICK START
 3. Install the R packages once from the R console. The analysis was tested
    with R 4.6.2 and Cairo PDF support. See sessionInfo.txt for package versions.
 
-   install.packages(c("MASS", "tidyverse", "emmeans", "car", "survival",
-                      "ggbeeswarm", "cowplot", "jsonlite", "digest", "png"))
+   install.packages(c("MASS", "tidyverse", "emmeans", "car",
+                      "ggbeeswarm", "cowplot", "jsonlite", "digest", "png",
+                      "knitr", "rmarkdown"))
 
-4. Open PKO.Rproj in RStudio. In the R console, run
+4. Open PKO.Rproj in RStudio and choose a document in analysis/ or figures/.
+   Start at the first chunk and run downward. Each document can start in an
+   empty R session with the complete Figshare tables. The project sets the
+   execution directory to its root. For HTML and both PDFs, install
+   Quarto with Typst support (tested with 1.11.9). Use Render in RStudio or
+   run one of these commands in a terminal from the project folder.
 
-   source("code/run_all.R")
+   quarto render analysis/02_weight_and_gastrointestinal.qmd
+   quarto render analysis_reports.qmd
+   quarto render figures/figure_1.qmd
+   quarto render supplement/supplementary_material.qmd
+   quarto render
 
-   Or open a terminal in the project folder and run
+   The last command builds all reader documents. Open docs/index.html.
+   For Figshare, docs/analysis_reports.pdf combines the eight
+   analyses with visible R code, a linked contents page and PDF bookmarks.
+   The journal supplement is docs/supplement/supplementary_material.pdf.
 
-   Rscript code/run_all.R
+5. For all numerical exports, checks, figures and available reports run
+   source("code/run_all.R") in RStudio or Rscript code/run_all.R in a terminal.
+   The runner uses knitr to extract the same models shown in the documents.
+   If Quarto is absent or PKO_REPORTS=no, the numerical and figure exports
+   still run. These exports and logs stay in results/. Quarto writes the
+   public reports directly to docs/. Inputs are read-only.
 
-The working directory is the folder that contains code/. Do not change into
-code/ or move individual CSV files. No Git, Quarto, or Python installation is
-needed for the numerical analyses. The 20,000 permutations take several minutes.
-Results, checksums and logs go into results/. The input tables are never edited.
+   The first permutation run takes several minutes. Later runs reuse
+   results/permutation.rds if the ordered model data, coefficients, code,
+   RNG settings and relevant package versions match. To force a fresh run,
+   set refresh = TRUE in the call in analysis/08_permutation.qmd and run it.
 
 DATA SOURCE
 
@@ -47,7 +65,7 @@ DATA_DICTIONARY.txt and FIGURE_MAP.csv for the definitions and panel sources.
 
 FIGURE 1
 
-With the tables alone, results/figure1_preview.pdf and .png contain all six
+With the tables alone, results/figure_1_preview.pdf and .png contain all six
 quantitative panels C through H. Each unavailable micrograph in A or B has a
 text label with the mouse and section ID. The inset arrows appear only when
 the inset is present. A preview always has a separate filename.
@@ -89,10 +107,20 @@ again. From the project folder use
 
    Rscript code/figure_layout.R
 
-With all five images, the files are results/figure1_refined.pdf and .png.
+With all five images, the files are results/figure_1.pdf and .png.
 The optional R package svglite adds SVG. Check results/figure_layout.log for
 the output name from the most recent full run. An earlier complete figure
 is preserved when a later run creates a preview.
+
+CHECK A DOWNLOADED RELEASE (OPTIONAL)
+
+SHA256SUMS.txt lists a fingerprint for each release file except itself.
+Before editing or rendering, run this command on macOS from the project folder.
+
+   shasum -a 256 -c SHA256SUMS.txt
+
+Each file should say OK. A new render can change a PDF's fingerprint even
+when the results are identical because the PDF includes a creation date.
 
 CHECK THE RUN
 
@@ -109,9 +137,14 @@ in results/ gives hashes for the tables actually analyzed. An original
 master table has a different hash from the harmonized table. See the
 tabular data/PROVENANCE.txt for the prior checksum.
 
-The main results are in results/reframe_numbers.txt. The remaining outputs
+The main results are in results/manuscript_results.txt. The remaining outputs
 include the following files and folders under results/.
 
+  figure_s1.pdf and .png    Body weight and gastrointestinal observations
+  od_comparisons.csv        Exploratory staining measures and batch checks
+  gastrointestinal.csv      Type II tests at 14 and 30 dpi
+  sex_estimates.csv         Adjusted sex contrasts and interaction tests
+  sex_groups.csv            Sample sizes, medians and ranges by group and sex
   per_animal_analysis.csv   Mouse-level table with harmonized beam columns
   beam_by_mouse.csv         Trial counts and means by mouse and time point
   source_manifest.csv       Relative paths and SHA-256 hashes of model inputs
@@ -121,7 +154,8 @@ include the following files and folders under results/.
   sessionInfo.txt           Software versions from the local main analysis
   *.log                     Console output from each step of run_all.R
 
-Scripts can also run individually from the project folder in this order.
+The layout script uses panels saved by main_analysis.R. The other scripts
+can also run independently from the project folder.
 
    Rscript code/main_analysis.R
    Rscript code/manuscript_checks.R

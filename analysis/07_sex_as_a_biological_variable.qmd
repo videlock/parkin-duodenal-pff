@@ -1,0 +1,101 @@
+---
+title: "Sex as a biological variable · Table S1"
+---
+
+The primary models estimate a common male–female contrast across genotype and treatment groups. A second model asks whether the PFF response differs by sex, retaining the genotype-by-treatment interaction. The small cells limit precision, especially in WT mice. All tests here are exploratory.
+
+## Analysis sets
+
+The first two columns of counts cover the full cohort. The last two cover the mice with assessable brainstem tissue. Follow-up availability also varies for pellet output and fecal water.
+
+```{r ch07-1, purl=FALSE, results="hide"}
+source("code/setup.R")
+for (i in c(2, 3, 4, 6)) chapter(i)
+```
+
+```{r sex-counts, purl=FALSE}
+m |>
+  group_by(GT, Tx) |>
+  summarise(F = sum(Sex == "F"), M = sum(Sex == "M"),
+            brain_F = sum(Sex == "F" & !is.na(bs_marks)),
+            brain_M = sum(Sex == "M" & !is.na(bs_marks)), .groups = "drop") |>
+  knitr::kable(row.names = FALSE, col.names = c("Genotype", "Injection", "Female", "Male",
+                              "Brainstem F", "Brainstem M"))
+```
+
+## Sex contrasts and effect modification
+
+For inclusion counts, we exponentiated the sex coefficient and Wald limits to obtain a male/female rate ratio. For the two log₁₀ outcomes, we report ratios of geometric means. All other estimates are male minus female differences.
+
+We tested the additional treatment-by-sex term with a likelihood ratio test for counts and an F test for continuous outcomes. All models retain their original baseline covariates or tissue offset.
+
+```{r sex-models}
+models <- c(list(inclusions = m_bs, density = m_od, aggregates = m_db,
+                 cytokine = m_il, beam = m_bm, weight = m_bw), gi_models)
+sex_result <- function(id) {
+  fit <- models[[id]]
+  counts <- inherits(fit, "negbin")
+  extended <- update(fit, . ~ . + Tx:Sex)
+  stopifnot(nobs(fit) == nobs(extended), extended$rank == fit$rank + 1)
+  ci <- if (counts) confint.default(fit) else confint(fit)
+  effect <- c(coef(fit)["SexM"], ci["SexM", ])
+  if (counts) effect <- exp(effect)
+  if (id %in% c("aggregates", "cytokine")) effect <- 10^effect
+  frame <- model.frame(fit)
+  data.frame(outcome = id, female = sum(frame$Sex == "F"), male = sum(frame$Sex == "M"),
+    estimate = unname(effect[1]), lower = unname(effect[2]), upper = unname(effect[3]),
+    p = coef(summary(fit))["SexM", 4],
+    interaction_p = if (counts) anova(fit, extended)$`Pr(Chi)`[2] else
+      anova(fit, extended)$`Pr(>F)`[2])
+}
+sex_results <- do.call(rbind, lapply(names(models), sex_result))
+write.csv(sex_results, "results/sex_estimates.csv", row.names = FALSE)
+```
+
+### Estimates and 95% confidence intervals
+
+The two P columns address different questions. The first tests the common male–female contrast. The second tests whether the treatment response differs by sex. Both are exploratory and unadjusted across outcomes.
+
+```{r sex-table, purl=FALSE}
+outcomes <- c(inclusions = "Inclusion rate (ratio)", density = "DMV density × 1,000",
+              aggregates = "Aggregates (ratio)", cytokine = "IL-1β (ratio)",
+              beam = "Errors per step", weight = "Weight change (pp)",
+              pellets14 = "Pellets, day 14", pellets30 = "Pellets, day 30",
+              water14 = "Water, day 14 (pp)", water30 = "Water, day 30 (pp)")
+sex_results |>
+  mutate(outcome = outcomes[outcome]) |>
+  knitr::kable(row.names = FALSE, digits = 4, col.names = c("Outcome", "F", "M", "Estimate",
+    "Lower", "Upper", "Sex P", "Treatment × sex P"))
+```
+
+Male mice had higher adjusted fecal water content at both visits. The differences were `r round(sex_results$estimate[sex_results$outcome == "water14"], 1)` percentage points (pp) at day 14 and `r round(sex_results$estimate[sex_results$outcome == "water30"], 1)` at day 30. The small treatment groups limit precision for sex-specific responses.
+
+## Observations by sex
+
+These summaries use the observed values from each model's analysis set. Inclusion rates account for tissue exposure. Aggregate and cytokine concentrations are on their original scales.
+
+```{r ch07-4}
+sex_groups <- purrr::imap_dfr(models, function(fit, id) {
+  z <- model.frame(fit)
+  y <- model.response(z)
+  if (id == "inclusions") y <- y / exp(model.offset(z))
+  if (id %in% c("aggregates", "cytokine")) y <- 10^y
+  tibble(GT = z$GT, Tx = z$Tx, Sex = z$Sex, value = y) |>
+    group_by(GT, Tx, Sex) |>
+    summarise(outcome = id, n = n(), median = median(value),
+              minimum = min(value), maximum = max(value), .groups = "drop")
+})
+write.csv(sex_groups, "results/sex_groups.csv", row.names = FALSE)
+```
+
+::: {.callout-note collapse="true"}
+## View medians and ranges for each group
+
+```{r sex-descriptives, purl=FALSE}
+sex_groups |>
+  mutate(outcome = outcomes[outcome]) |>
+  knitr::kable(row.names = FALSE, digits = 4, col.names = c("Genotype", "Injection", "Sex", "Outcome",
+                                        "Mice", "Median", "Minimum", "Maximum"))
+```
+
+:::

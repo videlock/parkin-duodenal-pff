@@ -1,0 +1,46 @@
+---
+title: "Duodenal α-synuclein fibrils in parkin-null and wildtype mice"
+subtitle: "Analysis reports with R code and results"
+format:
+  typst:
+    papersize: us-letter
+    margin:
+      x: 0.72in
+      y: 0.8in
+    fontsize: 10.5pt
+    toc: true
+    toc-title: "Contents"
+    toc-depth: 1
+    shift-heading-level-by: 0
+    include-in-header:
+      text: |
+        #set page(footer: context [#text(size: 9pt, fill: rgb("38586b"))[Yehya et al.  ·  Analysis reports] #h(1fr) #counter(page).display("1 / 1", both: true)])
+        #show heading: set text(fill: rgb("173e56"))
+        #show table: set text(size: 9pt)
+        #set par(justify: false)
+execute:
+  echo: true
+---
+
+Each report shows the R code alongside its results. Use the PDF bookmarks to jump to individual analyses. To reproduce a report, open its source file in the RStudio project with the Figshare tables installed.
+
+```{r combine-reports, echo=FALSE, results="asis"}
+# Use the same sources as the HTML reports. Keep each chapter's objects local.
+for (i in 1:8) {
+  path <- Sys.glob(sprintf("analysis/%02d_*.qmd", i))
+  stopifnot(length(path) == 1L)
+  lines <- readLines(path, encoding = "UTF-8")
+  end <- which(lines == "---")[2]
+  title <- yaml::yaml.load(lines[2:(end - 1)])$title
+  cat("\n\n{{< pagebreak >}}\n\n# ", i, ". ", title, "\n\n",
+      "Source file  `", path, "`\n\n", sep = "")
+  body <- lines[-seq_len(end)]
+  # The HTML disclosure becomes an ordinary section so the table can span pages.
+  body <- body[!body %in% c('::: {.callout-note collapse="true"}', ':::')]
+  # Keep the final short sections together with their code.
+  section <- body %in% c("## Provenance", "## Implementation")
+  body[section] <- paste("{{< pagebreak >}}", body[section], sep = "\n\n")
+  cat(knitr::knit(text = body, envir = new.env(parent = globalenv()),
+                  quiet = TRUE), sep = "\n")
+}
+```

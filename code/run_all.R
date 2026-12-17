@@ -15,8 +15,8 @@ run_pko <- function() {
   root <- tabular_dir()
   required_inputs(root)
   message("Using Figshare tables in ", root)
-  pkgs <- c("MASS", "tidyverse", "emmeans", "car", "survival", "ggbeeswarm",
-            "cowplot", "jsonlite", "digest", "png")
+  pkgs <- c("MASS", "tidyverse", "emmeans", "car", "ggbeeswarm",
+            "cowplot", "jsonlite", "digest", "png", "knitr")
   missing <- pkgs[!vapply(pkgs, requireNamespace, logical(1), quietly = TRUE)]
   if (length(missing)) stop("Run this in R, then rerun the analysis:\ninstall.packages(c(",
       paste(sprintf('"%s"', missing), collapse = ", "), "))", call. = FALSE)
@@ -61,7 +61,14 @@ run_pko <- function() {
     } else message("Python 3 was not found. Continuing without image reconstruction.")
   }
   run_script("figure_layout")
-  message("Reproduction complete. Outputs are in ", normalizePath("results"))
+  quarto <- Sys.which("quarto")
+  if (nzchar(quarto) && Sys.getenv("PKO_REPORTS", "yes") != "no") {
+    message("Rendering analysis reports and supplement. See results/reports.log")
+    status <- system2(quarto, "render", stdout = "results/reports.log", stderr = "results/reports.log")
+    if (status != 0L) stop("Quarto rendering failed. See results/reports.log")
+    message("Open docs/index.html to browse the reports.")
+  } else message("Reports skipped. Use quarto render to create the HTML and PDF files.")
+  message("Reproduction complete. Analysis files and logs are in ", normalizePath("results"))
   invisible(NULL)
 }
 run_pko()

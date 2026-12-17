@@ -1,0 +1,34 @@
+---
+title: "Exploratory permutation of treatment within genotype"
+---
+
+The primary analysis uses a likelihood ratio test for the treatment-by-genotype interaction. This exploratory check asks how often shuffling treatment labels within genotype produces an interaction at least as large in absolute value as the observed one.
+
+## Observed interaction
+
+The coefficient below is the logarithm of the ratio between the PKO and WT treatment rate ratios.
+
+```{r interaction-observed}
+source("code/setup.R")
+m_bs <- glm.nb(bs_marks ~ Tx * GT + Sex + offset(log(bs_exposure)), data = bs)
+observed <- coef(m_bs)["TxPFF:GTPKO"]
+```
+
+The observed log interaction was `r round(observed, 3)`. The permutation assumes that mice within genotype could exchange treatment labels. Allocation by cage limits that assumption.
+
+## Permutation distribution
+
+The first run takes several minutes. The function checks the ordered input data, fitted coefficients, code, random-number settings and software versions before reusing an earlier result. Set `refresh = TRUE` to repeat all draws.
+
+```{r permutation-draws, results="hide"}
+draw_summary <- permutation_check(bs, m_bs)
+```
+
+The two-sided Monte Carlo P value was **`r round(draw_summary$p, 3)`**. Of 20,000 draws, `r format(draw_summary$finite, big.mark = ",")` produced finite coefficients and `r draw_summary$flagged` generated warnings or errors. The comparison retains finite estimates from fits with warnings. A finite coefficient alone does not establish convergence.
+
+## Implementation
+
+The following code is read directly from the script that performs the draws.
+
+```{r permutation-source, code=readLines("code/permutation.R"), eval=FALSE}
+```

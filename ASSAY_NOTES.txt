@@ -29,12 +29,16 @@ section exposures per mouse. The count model uses the log of that sum as
 an offset. Mice 6824-1 and 4717-4 have no scorable sections.
 
 For DMV densitometry, select region == "DMV" in brainstem_region_od.csv.
-Use each outline's stored od_bg_corr (mean OD minus local ring background).
+Use each outline's stored od_bg_corr (mean OD minus median tissue OD in a 100 µm ring).
 The per-mouse value is sum(area_mm2 * od_bg_corr) / sum(area_mm2), over all
 DMV outlines for that mouse. Do not average sections first. The figure and
 model use this value multiplied by 1,000. The other four optical-density
 summaries in dmv_od_per_animal.csv use the same area weights. The companion
 code checks 259 outlines from 35 mice against the mouse-level tables.
+The integrated signal already includes pixel area. Its archived summary is
+checked for consistency but excluded from the statistical comparisons.
+Batch and tissue share models and alternative background definitions are
+exploratory. Figure 1D retains the ring-median correction.
 
 Use mouse and section_id to join the section export and image manifest.
 The section records contain plates 90, 91, 92, 93, 94 and 96. The export
@@ -73,12 +77,13 @@ and pos in that folder's rep3_normalized_table.csv. Positions 38 through
 
 DUODENAL IL-1β
 
-The lowest in-well assay standard was 7.8 pg/mL (Proteintech KE10003).
-The threefold dilution gives a stock-equivalent limit of 23.4 pg/mL.
-For each of the nine below-standard observations, use half that limit
+The lowest ELISA standard concentration was 7.8 pg/mL (Proteintech KE10003).
+The threefold dilution gives a stock-equivalent concentration of 23.4 pg/mL.
+For each of the nine below-standard observations, use half that concentration
 (11.7 pg/mL) divided by the sample's protein concentration in mg/mL.
 The result is in pg/mg. Both the raw derived values and analysis values
-are retained. Left-censored regression is a sensitivity analysis.
+are retained. The field name il1b_lloq_pg_mg is historical. The threshold
+is based on the lowest standard concentration on the ELISA curve.
 
 INTERPRETATION
 
@@ -88,3 +93,18 @@ Within-genotype treatment contrasts for biochemical and beam outcomes use
 Sidak adjustment across the two genotypes. Tests are two-sided with no
 global multiplicity adjustment across endpoints. Cross-tissue and
 brainstem-beam associations are exploratory.
+
+WEIGHT AND GASTROINTESTINAL OUTCOMES
+
+Match weights.csv and pellets.txt to the study key by mID. Use the 60-minute
+count at each visit. Day 14 and day 30 pellet models include day 0 counts.
+Verify percent moisture as 100 times (wet mass minus dry mass) over wet mass,
+allowing 0.00005 percentage point for rounding. Day 0 water content is missing
+for all nine PKO PBS mice. Model each follow-up separately without baseline,
+retaining all mice observed at that visit.
+
+SEX AS A BIOLOGICAL VARIABLE
+
+Table S1 reports the sex coefficient from each full endpoint model. The
+treatment-by-sex test adds Tx:Sex while retaining Tx:GT and any baseline
+terms or exposure offset. Interpret the nominal tests as exploratory.

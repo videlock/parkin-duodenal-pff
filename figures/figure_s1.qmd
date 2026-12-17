@@ -1,0 +1,17 @@
+---
+title: "Figure S1 · Body weight and gastrointestinal outcomes"
+---
+
+Changes in weight use each animal’s day 0 value. The gastrointestinal panels show unadjusted observations with arithmetic means. The analysis document reports baseline-adjusted pellet models and water models without baseline.
+
+```{r, results="hide"}
+source("code/setup.R")
+chapter(2)
+source("code/figure_s1.R")
+```
+
+```{r, fig.width=7.2, fig.height=5.6}
+s1
+```
+
+Panel A shows the mean and standard error. In B–D, circles indicate females, triangles indicate males and black bars show means. D regroups the observations in C by sex, pooling genotypes and treatments.
