@@ -9,7 +9,7 @@ QUICK START
 
 2. Extract pko_tabular_data.zip into the project folder so that
    pko_tabular_data/ sits beside code/. The Figshare dataset DOI is
-   https://doi.org/10.6084/m9.figshare.35309632
+   https://doi.org/10.6084/m9.figshare.35309632.v1
    Keep data/ and source_data/ together inside pko_tabular_data/.
    Check that these paths exist relative to the project folder.
 

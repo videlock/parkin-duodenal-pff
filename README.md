@@ -9,7 +9,7 @@ To read offline, download and extract the repository and open `docs/index.html` 
 ## Set up the project
 
 1. Download and extract the repository. Open a terminal in the folder containing `_quarto.yml` and `code/`. Run all terminal commands from this folder.
-2. Extract `pko_tabular_data.zip` beside `code/`. Keep `pko_tabular_data/data/` and `pko_tabular_data/source_data/` intact. The Figshare dataset DOI is [10.6084/m9.figshare.35309632](https://doi.org/10.6084/m9.figshare.35309632).
+2. Extract `pko_tabular_data.zip` beside `code/`. Keep `pko_tabular_data/data/` and `pko_tabular_data/source_data/` intact. The Figshare dataset DOI is [10.6084/m9.figshare.35309632.v1](https://doi.org/10.6084/m9.figshare.35309632.v1).
 3. Use R with Cairo PDF support and install the packages below in R. To rebuild the HTML reports and PDFs, install [Quarto](https://quarto.org/) with Typst support.
 
 ```r
