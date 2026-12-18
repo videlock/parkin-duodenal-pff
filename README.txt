@@ -4,7 +4,7 @@ Reproducing the analyses, Figure 1 and supplementary material
 QUICK START
 
 1. Download and extract the parkin-duodenal-pff repository from GitHub.
-   The top-level folder containing PKO.Rproj and code/ is the project folder.
+   The top-level folder containing _quarto.yml and code/ is the project folder.
    Run all commands below from that folder.
 
 2. Download pko_tabular_data.zip from Figshare. Extract it so that
@@ -23,12 +23,9 @@ QUICK START
                       "ggbeeswarm", "cowplot", "jsonlite", "digest", "png",
                       "knitr", "rmarkdown"))
 
-4. Open PKO.Rproj in RStudio and choose a document in analysis/ or figures/.
-   Start at the first chunk and run downward. Each document can start in an
-   empty R session with the complete Figshare tables. The project sets the
-   execution directory to its root. For HTML and both PDFs, install
-   Quarto with Typst support (tested with 1.11.9). Use Render in RStudio or
-   run one of these commands in a terminal from the project folder.
+4. To build the reports, install Quarto with Typst support (tested with
+   Quarto 1.11.9). Open a terminal in the project folder. Choose a command
+   below to render one document or the full collection.
 
    quarto render analysis/02_weight_and_gastrointestinal.qmd
    quarto render analysis_reports.qmd
@@ -42,7 +39,7 @@ QUICK START
    The journal supplement is docs/supplement/supplementary_material.pdf.
 
 5. For all numerical exports, checks, figures and available reports run
-   source("code/run_all.R") in RStudio or Rscript code/run_all.R in a terminal.
+   Rscript code/run_all.R in a terminal or source("code/run_all.R") in R.
    The runner uses knitr to extract the same models shown in the documents.
    If Quarto is absent or PKO_REPORTS=no, the numerical and figure exports
    still run. These exports and logs stay in results/. Quarto writes the
@@ -168,7 +165,7 @@ The default is pko_tabular_data/ beside code/. The scripts also recognize
 data_FigShare/pko_tabular_data/, a previously unpacked data/ and source_data/
 pair in the project folder, and ../data_FigShare/pko_tabular_data/, in that
 order. The runner prints the chosen folder. To select an external download
-explicitly in RStudio, use the path to the parent of data/ and source_data/.
+explicitly in R, use the path to the parent of data/ and source_data/.
 
    Sys.setenv(PKO_TABULAR_DIR = "/path/to/pko_tabular_data")
    source("code/run_all.R")

@@ -4,7 +4,7 @@
 
 To read offline, download and extract the repository and open `docs/index.html` in a browser. No R installation is needed.
 
-To run the analyses, open **PKO.Rproj** and choose the result you want to verify. Each document starts from the deposited tables and can run in a fresh R session. Run the chunks in order or select **Render** in RStudio.
+To reproduce the analyses, open a terminal in the extracted repository folder containing `_quarto.yml` and `code/`. After setup, run `Rscript code/run_all.R` for the full study or render a single report with a command such as `quarto render analysis/01_study_population.qmd`.
 
 ## Set up the project
 
@@ -35,7 +35,7 @@ install.packages(c("MASS", "tidyverse", "emmeans", "car",
 
 ## Reproduce the complete study
 
-Run `source("code/run_all.R")` in R. The runner executes the same model chunks used in the documents, verifies manuscript values and exports the figures and tables. With Quarto installed it also builds the reader reports. To build only the reader collection, run `quarto render` in a terminal at the project root.
+Run `Rscript code/run_all.R` in a terminal or `source("code/run_all.R")` in R. The runner executes the same model chunks used in the documents, verifies manuscript values and exports the figures and tables. With Quarto installed it also builds the reader reports. To build only the reader collection, run `quarto render` in a terminal at the project root.
 
 ## Where the files go
 

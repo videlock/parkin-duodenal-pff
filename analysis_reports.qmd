@@ -22,7 +22,7 @@ execute:
   echo: true
 ---
 
-Each report shows the R code alongside its results. Use the PDF bookmarks to jump to individual analyses. To reproduce a report, open its source file in the RStudio project with the Figshare tables installed.
+Each report shows the R code alongside its results. Use the PDF bookmarks to jump to individual analyses. To reproduce a report, extract the Figshare tables, then run `quarto render` from the repository root with the chapter’s source file as the argument.
 
 ```{r combine-reports, echo=FALSE, results="asis"}
 # Use the same sources as the HTML reports. Keep each chapter's objects local.

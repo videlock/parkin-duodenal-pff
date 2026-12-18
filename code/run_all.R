@@ -1,4 +1,4 @@
-# RStudio: open PKO.Rproj and run source("code/run_all.R").
+# From the repository root in R: source("code/run_all.R")
 # Terminal: Rscript code/run_all.R
 # Use separate R sessions so objects, attached packages and arguments cannot
 # leak from one analysis into the next. All input files remain read-only.
@@ -10,7 +10,7 @@ run_pko <- function() {
     on.exit(setwd(old), add = TRUE)
   }
   if (!file.exists("code/inputs.R"))
-    stop('Open PKO.Rproj and run source("code/run_all.R") from the folder containing code/.')
+    stop('Run source("code/run_all.R") from the folder containing code/.')
   source("code/inputs.R", local = TRUE)
   root <- tabular_dir()
   required_inputs(root)
