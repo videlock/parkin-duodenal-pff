@@ -1,4 +1,4 @@
-DUODENAL α-SYNUCLEIN SEEDING IN PARKIN-NULL AND WILDTYPE MICE
+DUODENAL α-SYNUCLEIN FIBRILS IN PARKIN-NULL AND WILDTYPE MICE
 Reproducing the analyses, Figure 1 and supplementary material
 
 QUICK START
@@ -7,8 +7,9 @@ QUICK START
    The top-level folder containing _quarto.yml and code/ is the project folder.
    Run all commands below from that folder.
 
-2. Download pko_tabular_data.zip from Figshare. Extract it so that
-   pko_tabular_data/ sits beside code/ in the project folder.
+2. Extract pko_tabular_data.zip into the project folder so that
+   pko_tabular_data/ sits beside code/. The Figshare dataset DOI is
+   https://doi.org/10.6084/m9.figshare.35309632
    Keep data/ and source_data/ together inside pko_tabular_data/.
    Check that these paths exist relative to the project folder.
 
@@ -34,9 +35,9 @@ QUICK START
    quarto render
 
    The last command builds all reader documents. Open docs/index.html.
-   For Figshare, docs/analysis_reports.pdf combines the eight
+   The file docs/analysis_reports.pdf combines the eight
    analyses with visible R code, a linked contents page and PDF bookmarks.
-   The journal supplement is docs/supplement/supplementary_material.pdf.
+   The supplement is docs/supplement/supplementary_material.pdf.
 
 5. For all numerical exports, checks, figures and available reports run
    Rscript code/run_all.R in a terminal or source("code/run_all.R") in R.
@@ -50,15 +51,11 @@ QUICK START
    RNG settings and relevant package versions match. To force a fresh run,
    set refresh = TRUE in the call in analysis/08_permutation.qmd and run it.
 
-DATA SOURCE
+STUDY DATA
 
-Figshare dataset identifier (reserved)   10.6084/m9.figshare.35309632
-https://doi.org/10.6084/m9.figshare.35309632
-
-The DOI resolves after publication. A reviewer with private access can use
-the same folder structure. The study includes 37 mice. Brainstem endpoints
-are available for 35. Mouse IDs link assays. See ASSAY_NOTES.txt,
-DATA_DICTIONARY.txt and FIGURE_MAP.csv for the definitions and panel sources.
+The study includes 37 mice. Brainstem endpoints are available for 35.
+Mouse IDs link assays. See ASSAY_NOTES.txt, DATA_DICTIONARY.txt and
+FIGURE_MAP.csv for definitions and panel sources.
 
 FIGURE 1
 
@@ -67,7 +64,7 @@ quantitative panels C through H. Each unavailable micrograph in A or B has a
 text label with the mouse and section ID. The inset arrows appear only when
 the inset is present. A preview always has a separate filename.
 
-For the complete figure install the image package in R.
+For the complete figure, install the magick package in R.
 
    install.packages("magick")
 
@@ -99,10 +96,11 @@ Choose one way to supply images.
 
     python3 code/recrop_representative_dmv_figshare.py brainstem_pS129_sections
 
-After adding images to an existing analysis, only the layout needs to run
-again. From the project folder use
+After adding images, rebuild the standalone figure from the saved panels.
+To update the HTML figure report as well, run the second command.
 
    Rscript code/figure_layout.R
+   quarto render figures/figure_1.qmd
 
 With all five images, the files are results/figure_1.pdf and .png.
 The optional R package svglite adds SVG. Check results/figure_layout.log for
@@ -130,9 +128,9 @@ are separate from that fit.
 
 The reference SOURCE_MANIFEST.csv lists the harmonized inputs, the five
 TIFFs, their manifest and five display PNGs. The generated source_manifest.csv
-in results/ gives hashes for the tables actually analyzed. An original
-master table has a different hash from the harmonized table. See the
-tabular data/PROVENANCE.txt for the prior checksum.
+in results/ gives hashes for the tables actually analyzed. For changes to the
+master table and section exports, including the earlier checksums, see
+pko_tabular_data/data/PROVENANCE.txt.
 
 The main results are in results/manuscript_results.txt. The remaining outputs
 include the following files and folders under results/.

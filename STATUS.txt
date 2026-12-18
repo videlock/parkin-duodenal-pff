@@ -25,9 +25,6 @@ The exploratory permutation check returned 20,000 finite coefficients,
 including 192 fits with warnings in the reference environment. The reported
 genotype-by-treatment test uses the full-model likelihood ratio test.
 
-The data record has reserved DOI 10.6084/m9.figshare.35309632. Use the
-Figshare record for data terms and the repository for software terms.
-
 Fecal water models include 33 mice at 14 dpi and 37 at 30 dpi. Adjusted
 male minus female differences are 9.348 and 10.772 percentage points.
 Pellet models include 34 and 37 mice and adjust for day 0 counts.
